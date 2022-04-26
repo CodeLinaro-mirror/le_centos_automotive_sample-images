@@ -525,8 +525,8 @@
             "selinux-policy-34.1.30-2.el9",
             "selinux-policy-targeted-34.1.30-2.el9",
             "setup-2.13.7-6.el9",
-            "shadow-utils-4.9-3.el9",
-            "shadow-utils-subid-4.9-3.el9",
+            "shadow-utils-4.9-4.el9",
+            "shadow-utils-subid-4.9-4.el9",
             "shared-mime-info-2.1-4.el9",
             "skopeo-1.6.1-4.el9",
             "slirp4netns-1.1.12-4.el9",
@@ -566,8 +566,8 @@
             "yajl-2.1.0-20.el9",
             "yum-4.10.0-4.el9",
             "zip-3.0-33.el9",
-            "zlib-1.2.11-32.el9",
-            "zlib-devel-1.2.11-32.el9",
+            "zlib-1.2.11-33.el9",
+            "zlib-devel-1.2.11-33.el9",
             "zstd-1.5.1-2.el9"
         ],
         "arch": {
