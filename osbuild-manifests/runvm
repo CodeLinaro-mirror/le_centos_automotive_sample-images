@@ -6,6 +6,7 @@ import binascii
 import http.server
 import os
 import platform
+import random
 import select
 import shutil
 import signal
@@ -41,7 +42,7 @@ def find_qemu(arch):
         else:
             exit_error(f"Can't find {binary_name}")
 
-    qemu_bin_dirs = ["/usr/bin", "/usr/libexec"]
+    qemu_bin_dirs = ["/usr/bin", "/usr/libexec", "/opt/homebrew/bin/"]
     if "PATH" in os.environ:
         qemu_bin_dirs += os.environ["PATH"].split(":")
 
@@ -56,8 +57,11 @@ def random_id():
     return binascii.b2a_hex(os.urandom(8)).decode('utf8')
 
 def machine_id():
-    with open("/etc/machine-id", "r") as f:
-        mid = f.read().strip()
+    if os.path.exists("/etc/machine-id"):
+        with open("/etc/machine-id", "r") as f:
+            mid = f.read().strip()
+    else:
+       mid = "%032x" % random.getrandbits(128)
     return mid
 
 def generate_mac_address():
@@ -241,9 +245,18 @@ def main():
     elif args.arch == "aarch64":
         machine = "virt"
         default_cpu = "cortex-a57"
+        if os.path.exists("/usr/share/edk2/aarch64/QEMU_EFI.fd"):
+            qemu_args += [
+                "-bios", "/usr/share/edk2/aarch64/QEMU_EFI.fd"
+            ]
+        if os.path.exists("/opt/homebrew/share/qemu/edk2-aarch64-code.fd"):
+            qemu_args += [
+                "-bios", "/opt/homebrew/share/qemu/edk2-aarch64-code.fd",
+            ]
+
         qemu_args += [
-            "-bios", "/usr/share/edk2/aarch64/QEMU_EFI.fd",
-            "-boot", "efi"
+            "-boot", "efi",
+            "-accel", "hvf",
         ]
     else:
         exit_error(f"unsupported architecture {args.arch}")
@@ -251,6 +264,8 @@ def main():
     use_kvm = native and os.path.exists("/dev/kvm")
     if use_kvm:
         qemu_args += ['-enable-kvm']
+    elif native:
+        qemu_args += ["-accel", "hvf"]
     else:
         print_verbose("Acceleration: off")
 
