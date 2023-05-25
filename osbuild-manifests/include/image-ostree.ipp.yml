@@ -124,13 +124,9 @@ pipelines:
         then:
           type: org.osbuildtest.aboot.update
           options:
-            preptree: true
             kernel:
-              mpp-if: use_debug
-              then:
-                mpp-eval: rpms['rootfs'][kernel_core_package].evra+'+debug'
-              else:
-                mpp-eval: rpms['rootfs'][kernel_core_package].evra
+              mpp-eval: rpms['rootfs'][kernel_core_package].evra
+            preptree: true
 - name: ostree-commit
   build: name:build
   stages:
@@ -258,13 +254,8 @@ pipelines:
     then:
       type: org.osbuildtest.aboot.update
       options:
-        mpp-if: use_debug
-        then:
-          kernel:
-            mpp-eval: rpms['rootfs'][kernel_core_package].evra+'+debug'
-        else:
-          kernel:
-            mpp-eval: rpms['rootfs'][kernel_core_package].evra
+        kernel:
+          mpp-eval: rpms['rootfs'][kernel_core_package].evra
   - mpp-if: use_compliance_mode
     then:
       type: org.osbuildtest.ostree-compliance-mode.config
