@@ -17,6 +17,7 @@ mpp-vars:
   aboot_dtb_file: "qcom/sa8775p-ride.dtb"
   extra_image_rpms:
     - aboot-deploy
+    - qbootctl
     - aquantia-mac-generator
     - stmmac-mac-generator
   image_enabled_services:

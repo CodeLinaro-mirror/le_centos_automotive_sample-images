@@ -21,6 +21,7 @@ mpp-vars:
     then: "/usr/share/qemu/qemu-tcg.dtb"
   extra_image_rpms:
     - aboot-deploy
+    - qbootctl
     - mpp-if: arch == 'aarch64'
       then: autosig-qemu-dtb
 pipelines: []
