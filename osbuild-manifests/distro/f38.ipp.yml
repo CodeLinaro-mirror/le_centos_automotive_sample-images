@@ -1,0 +1,21 @@
+version: '2'
+mpp-vars:
+  distro_name: f38
+  distro_version: 38
+  distro_baseurl: http://download.fedoraproject.org/pub/fedora/linux/
+  distro_repos:
+  - id: fedora
+    baseurl: $distro_baseurl/releases/$distro_version/Everything/$arch/os/
+  - id: fedora-updates
+    baseurl: $distro_baseurl/updates/$distro_version/Everything/$arch/
+  - id: autosd
+    baseurl: https://buildlogs.centos.org/9-stream/autosd/$arch/packages-main/
+  - id: next
+    baseurl: https://download.copr.fedorainfracloud.org/results/@centos-automotive-sig/next/epel-9-$arch/
+  distro_devel_repos:
+  - id: next
+    baseurl: https://download.copr.fedorainfracloud.org/results/@centos-automotive-sig/next/epel-9-$arch/
+  distro_debug_repos:
+  - id: next
+    baseurl: https://download.copr.fedorainfracloud.org/results/@centos-automotive-sig/next/epel-9-$arch/
+  distro_module_id: platform:f38

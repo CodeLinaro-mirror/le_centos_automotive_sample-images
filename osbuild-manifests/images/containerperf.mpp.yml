@@ -19,8 +19,8 @@ pipelines:
   - type: org.osbuild.rpm
     options:
       gpgkeys:
-      - mpp-eval: centos_gpg_key
-      - mpp-eval: redhat_gpg_key
+      - mpp-eval: fedora_gpg_key
+      - mpp-eval: fedora_gpg_key
       disable_dracut: true
     inputs:
       packages:

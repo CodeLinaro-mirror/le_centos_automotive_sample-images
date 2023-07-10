@@ -1,7 +1,7 @@
 version: '2'
 
 mpp-vars:
-  distro_name: cs9 # The default
+  distro_name: f38 # The default
 
 mpp-define-image:
   size: $image_size
@@ -83,8 +83,8 @@ pipelines:
               - mpp-eval: extra_build_rpms
     options:
       gpgkeys:
-      - mpp-eval: centos_gpg_key
-      - mpp-eval: redhat_gpg_key
+      - mpp-eval: fedora_gpg_key
+      - mpp-eval: fedora_gpg_key
       exclude:
         docs: true
   - type: org.osbuild.selinux
