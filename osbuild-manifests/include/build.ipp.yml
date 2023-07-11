@@ -85,6 +85,7 @@ pipelines:
       gpgkeys:
       - mpp-eval: centos_gpg_key
       - mpp-eval: redhat_gpg_key
+      - mpp-eval: epel_gpg_key
       exclude:
         docs: true
   - type: org.osbuild.selinux
