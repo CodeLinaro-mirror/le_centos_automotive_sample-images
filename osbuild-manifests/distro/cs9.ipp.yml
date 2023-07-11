@@ -14,6 +14,9 @@ mpp-vars:
     baseurl: https://buildlogs.centos.org/9-stream/autosd/$arch/packages-main/
   - id: next
     baseurl: https://download.copr.fedorainfracloud.org/results/@centos-automotive-sig/next/epel-9-$arch/
+  distro_extra_build_repos:
+  - id: epel
+    baseurl: http://download.fedoraproject.org/pub/epel/9/Everything/$arch/
   distro_devel_repos:
   - id: crb
     baseurl: $distro_baseurl/CRB/$arch/os/
