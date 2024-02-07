@@ -63,6 +63,7 @@ mpp-vars:
   default_use_aboot: false
   default_use_abootpart: false
   default_use_efipart: true
+  default_use_initoverlayfs: false
   default_use_bootpart: true
   default_use_ostree: false
   default_use_separate_var: false
@@ -360,6 +361,8 @@ mpp-vars:
     mpp-eval: locals().get('use_abootpart', default_use_abootpart)
   use_efipart:
     mpp-eval: locals().get('use_efipart', default_use_efipart)
+  use_initoverlayfs:
+    mpp-eval: locals().get('use_initoverlayfs', default_use_initoverlayfs)
   use_bootpart:
     mpp-eval: locals().get('use_bootpart', default_use_bootpart)
   use_separate_var:

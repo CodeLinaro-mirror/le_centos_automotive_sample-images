@@ -82,19 +82,20 @@ pipelines:
               mpp-if: dracut_install
               then:
                 mpp-eval: dracut_install
-      - type: org.osbuild.dracut
-        options:
-          mpp-if: use_debug
-          then:
-            kernel:
-            - mpp-eval: rpms['rootfs'][kernel_core_package].evra+"+debug"
-          else:
-            kernel:
-            - mpp-eval: rpms['rootfs'][kernel_core_package].evra
       - type: org.osbuild.fstab
         options:
           filesystems:
             mpp-eval: fstab
+      - type: org.osbuild.dracut
+        options:
+          initoverlayfs:
+            mpp-eval: use_initoverlayfs
+          kernel:
+            mpp-if: use_debug
+            then:
+              - mpp-eval: rpms['rootfs'][kernel_core_package].evra+"+debug"
+            else:
+              - mpp-eval: rpms['rootfs'][kernel_core_package].evra
       - mpp-if: use_grub2
         then:
           type: org.osbuild.grub2
