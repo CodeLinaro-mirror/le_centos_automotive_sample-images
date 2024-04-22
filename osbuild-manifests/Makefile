@@ -133,6 +133,7 @@ $(BUILDDIR):
 	@mkdir -p $(BUILDDIR)
 	@mkdir -p $(STOREDIR)/{objects,refs,sources/org.osbuild.files,tmp}
 	@mkdir -p $(OUTPUTDIR)
+	@[ -e files/vbmeta.pem ] || openssl genrsa -out files/vbmeta.pem 4096
 
 # Template rule for producing osbuild json manifest from mpp yaml and image type
 # $1 == distro name
