@@ -1,2 +1,2 @@
 #!/usr/bin/sh
-exec automotive-image-runner "$@"
+exec ../automotive-image-builder/automotive-image-runner "$@"
