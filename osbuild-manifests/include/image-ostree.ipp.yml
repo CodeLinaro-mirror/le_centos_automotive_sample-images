@@ -2,9 +2,6 @@ version: '2'
 mpp-vars:
   kernel_osbuild_tree: rootfs
   use_ostree: true
-  use_compliance_mode:
-    mpp-if: name == 'developer'
-    then: true
   image_rpms:
     mpp-join:
     - mpp-eval: base_rpms
@@ -22,7 +19,6 @@ mpp-vars:
       - mpp-if: name == 'developer'
         then: ostree-compliance-mode
       - skopeo # Needed for upgrading from an OCI remove image
-      - polkit # Needed by rpm-ostree upgrade (until fix for https://github.com/coreos/rpm-ostree/issues/3554 is in)
 pipelines:
 - name: build-keys
   build: name:build
@@ -44,6 +40,16 @@ pipelines:
             origin: org.osbuild.pipeline
             references:
             - name:rootfs
+        options:
+          paths:
+            - from: input://tree/
+              to: tree:///
+      - type: org.osbuild.mkdir
+        options:
+          paths:
+           mpp-eval: extra_tree_dirs
+      - type: org.osbuild.copy
+        inputs:
           extra-tree:
             type: org.osbuild.tree
             origin: org.osbuild.pipeline
@@ -51,10 +57,7 @@ pipelines:
             - name:extra-tree-content
         options:
           paths:
-            mpp-join:
-              - - from: input://tree/
-                  to: tree:///
-              - mpp-eval: extra_tree_content
+            mpp-eval: extra_tree_content
       - type: org.osbuild.users
         options:
           users:
@@ -86,12 +89,10 @@ pipelines:
             then: greenboot-rpm-ostree-grub2-check-fallback.service
           - greenboot-status.service
           - greenboot-task-runner.service
+          - mpp-if: "containers_transient_store and 'podman' in rpms['rootfs']"
+            then: podman-clean-transient.service
     - mpp-eval: image_extra_stages
-    - - type: org.osbuild.fstab
-        options:
-          filesystems:
-            mpp-eval: fstab
-      - type: org.osbuild.selinux
+    - - type: org.osbuild.selinux
         options:
           file_contexts: etc/selinux/targeted/contexts/files/file_contexts
       - type: org.osbuild.dracut.conf
@@ -104,8 +105,12 @@ pipelines:
               mpp-if: dracut_compression
               then:
                 mpp-eval: dracut_compression
+            dracutmodules:
+              mpp-if: dracut_modules
+              then:
+                mpp-eval: dracut_modules
             add_dracutmodules:
-              mpp-if: dracut_add_modules
+              mpp-if: dracut_add_modules and not dracut_modules
               then:
                 mpp-eval: dracut_add_modules
             omit_dracutmodules:
@@ -180,7 +185,7 @@ pipelines:
           options:
             preptree: true
             kernel:
-              mpp-if: use_debug
+              mpp-if: use_kernel_debug_package
               then:
                 mpp-eval: rpms['rootfs'][kernel_core_package].evra+'+debug'
               else:
@@ -378,30 +383,13 @@ pipelines:
     then:
       type: org.osbuild-auto.aboot.update
       options:
-        mpp-if: use_debug
+        mpp-if: use_kernel_debug_package
         then:
           kernel:
             mpp-eval: rpms['rootfs'][kernel_core_package].evra+'+debug'
         else:
           kernel:
             mpp-eval: rpms['rootfs'][kernel_core_package].evra
-  - mpp-if: use_compliance_mode
-    then:
-      type: org.osbuild-auto.ostree.config-compliance-mode
-      options:
-        deployment:
-          osname:
-            mpp-eval: osname
-          ref:
-            mpp-eval: ostree_ref
-      inputs:
-        commits:
-          type: org.osbuild.ostree
-          origin: org.osbuild.pipeline
-          references:
-            name:ostree-commit:
-              ref:
-                mpp-eval: ostree_ref
   - mpp-if: use_grub2
     then:
       type: org.osbuild.grub2

@@ -18,7 +18,7 @@ mpp-vars:
       mpp-eval: kernel_rpm
     else:
       mpp-eval: kernel_package if not kernel_version else kernel_package + "-" + kernel_version
-  use_debug:
+  use_kernel_debug_package:
     mpp-if: "'debug' in locals().get('kernel_package')"
     then: true
   distro_gpg_keys:
@@ -32,43 +32,46 @@ mpp-vars:
   # We need to define this ahead of image-ostree.ipp.yml for use below
   use_ostree:
     mpp-eval: use_ostree or image_type == 'ostree'
-  fstab:
-    mpp-join:
-    # NOTE: We don't add / when using ostree, because this causes systemd-remount-fs.service to
-    # try to remount what it thinks is a regular fs as read-write, which fails if using composefs
-    # This is fine as we pass rw on the kernel commanline if use_ostree anyway, so no need to remount
-    - - mpp-if: not use_ostree
-        then:
-          uuid:
-            mpp-eval: rootfs_uuid
-          vfs_type: ext4
-          path: /
-          freq: 1
-          passno: 1
-      - mpp-if: use_efipart
-        then:
-          label: ESP
-          vfs_type: vfat
-          path: /boot/efi
-          freq: 1
-          passno: 1
-      - mpp-if: use_bootpart
-        then:
-          uuid:
-            mpp-eval: bootfs_uuid
-          vfs_type: ext4
-          path: /boot
-          freq: 1
-          passno: 1
-      - mpp-if: use_separate_var
-        then:
-          uuid:
-            mpp-eval: varpart_uuid
-          vfs_type: ext4
-          path: /var
-          freq: 1
-          passno: 1
-    - mpp-eval: extra_fstab
+  _dash_escape: "\\x2d"
+  boot_mount:
+    mpp-format-string: |
+      [Unit]
+      Before=local-fs.target
+      After=blockdev@dev-disk-by\\x2duuid-{bootfs_uuid.replace("-", _dash_escape)}.target
+
+      [Mount]
+      What=/dev/disk/by-uuid/$bootfs_uuid
+      Where=/boot
+      Type=ext4
+
+      [Install]
+      RequiredBy=local-fs.target
+  boot_efi_mount:
+    mpp-format-string: |
+      [Unit]
+      Before=local-fs.target
+      After=blockdev@dev-disk-by\\x2dlabel-ESP.target
+
+      [Mount]
+      What=/dev/disk/by-label/ESP
+      Where=/boot/efi
+      Type=vfat
+
+      [Install]
+      RequiredBy=local-fs.target
+  var_mount:
+    mpp-format-string: |
+      [Unit]
+      Before=local-fs.target
+      After=blockdev@dev-disk-by\\x2duuid-{varpart_uuid.replace("-", _dash_escape)}.target
+
+      [Mount]
+      What=/dev/disk/by-uuid/varpart_uuid
+      Where=/var
+      Type=ext4
+
+      [Install]
+      RequiredBy=local-fs.target
   build_rpms:
     mpp-join:
     - mpp-eval: build_rpms
@@ -80,9 +83,14 @@ mpp-vars:
         then: aboot-update
       - mpp-if: use_aboot
         then: aboot-deploy
+      - mpp-if: use_composefs_signed
+        then: openssl
   boot_rpms:
     mpp-join:
     - mpp-eval: boot_rpms
+    - mpp-if: use_autoinit
+      then:
+        - autoinit
     - - $kernel_rpm
   base_rpms:
     mpp-join:
@@ -91,9 +99,19 @@ mpp-vars:
       - mpp-if: use_luks
         then: lvm2
       - mpp-if: use_aboot
-        then: aboot-update
-      - mpp-if: use_aboot
         then: aboot-deploy
+  dracut_modules:
+    - mpp-if: use_autoinit
+      then:
+        autoinit
+  dracut_add_drivers:
+    mpp-join:
+    - mpp-eval: dracut_add_drivers
+    - mpp-if: use_composefs
+      then:
+        - erofs
+        - overlay
+        - loop
   dracut_omit_modules:
     mpp-join:
     - mpp-eval: dracut_omit_modules
@@ -106,14 +124,33 @@ mpp-vars:
     - mpp-if: use_serial_console
       then:
         - console=$serial_console
-    - mpp-if: use_debug
+    - mpp-if: use_debug or use_kernel_debug_package
       then:
         - ignore_loglevel
         - earlycon
+    - mpp-if: use_autoinit
+      then:
+        - autoinit.root=$autoinit_root
+        - autoinit.rw
+        - mpp-if: use_debug or use_kernel_debug_package
+          then: autoinit.debug
     - - systemd.show_status=auto
-      - libahci.ignore_sss=1 # Staggered spin-up
+      # Staggered spin-up
+      - libahci.ignore_sss=1
+      # Enabling these slub_debug options to address a specific safety concern related to heap memory
+      # integrity that only be achieved by setting the SLUB allocator to perform consistency checks.
+      #   F = Sanity checks on
+      #   P = Poisoning (object and padding)
+      #   Z = Add guard areas (red zones) before and after each heap object
+      # Note that enabling slub_debug will trigger the following warning on
+      # boot up:
+      # https://gitlab.com/redhat/centos-stream/src/kernel/centos-stream-9/-/blob/main/lib/vsprintf.c?ref_type=heads#L2230
       - slub_debug=FPZ
       - fsck.mode=skip
+      # Disable rcu_normal_after_boot (because we want to delay the setting of rcu_normal to rcu-normal.service)
+      - rcupdate.rcu_normal_after_boot=0
+      # Enable rcu_expedited for faster boot (will be disabled by rcu-normal.service)
+      - rcupdate.rcu_expedited=1
   image_repos:
     mpp-join:
       - mpp-eval: distro_repos
@@ -172,12 +209,22 @@ mpp-vars:
       - mpp-eval: image_enabled_services
       - - mpp-if: tmp_is_tmpfs
           then: tmp.mount
-        - mpp-if: use_containers and containers_transient_store
-          then: podman-clean-transient.service
         - mpp-if: use_qm or use_bluechi
           then: bluechi-agent.service
         - mpp-if: use_qm or use_bluechi
           then: bluechi-controller.service
+        - rcu-normal.service
+        - mpp-if: use_efipart
+          then: boot-efi.mount
+        - mpp-if: use_bootpart
+          then: boot.mount
+        - mpp-if: use_separate_var
+          then: var.mount
+  image_masked_generators:
+    mpp-join:
+      - mpp-eval: image_masked_generators
+      - - mpp-if: not use_ostree
+          then: ostree-system-generator
   ostree_prepare_root_conf:
     mpp-format-string: |
       [sysroot]
@@ -185,7 +232,7 @@ mpp-vars:
       [etc]
       { "transient=true" if use_transient_etc else "" }
       [composefs]
-      enabled={"signed" if use_composefs else "yes" if use_composefs else "maybe" }
+      enabled={"maybe" if not use_composefs else "signed" if use_composefs_signed else "yes" }
   build_info:
     mpp-format-string: |
       RELEASE="{release_name}"
@@ -243,5 +290,36 @@ mpp-vars:
   subgid_content: |-
     $subgid_content_qm
     $extra_subgid
+  systemd_system_conf:
+    mpp-format-string: |
+      [Manager]
+      DefaultTimeoutStartSec={systemd_timeout}
+      DefaultTimeoutStopSec={systemd_timeout}
+      DefaultTimeoutAbortSec={systemd_timeout}
+      DefaultRestartSec={systemd_timeout}
+      DefaultDeviceTimeoutSec={systemd_timeout}
+  coredump_conf:
+    mpp-format-string: |
+      [Coredump]
+      Storage={coredump_storage}
+  rootpart_label:
+    mpp-eval: aboot_partlabel if use_aboot else "root"
+  main_nmconnection:
+    mpp-format-string: |
+      [connection]
+      type=ethernet
+      id=Main connection
+      uuid={static_ip_uuid}
+      autoconnect=true
+      { "interface-name = " + static_ip_iface if static_ip_iface else "" }
+
+      [ipv4]
+      method=manual
+      address={static_ip}
+      dns={static_dns}
+      gateway={static_gw}
+
+      [ipv6]
+      method=disabled
 
 pipelines: []

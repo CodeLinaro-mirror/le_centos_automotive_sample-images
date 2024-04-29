@@ -4,6 +4,7 @@ mpp-vars:
   use_abl: true
   use_aboot: true
   use_abootpart: true
+  use_vbmetapart: true
   use_bootpart: false
   use_efipart: false
   use_efi_runtime: false
@@ -39,13 +40,10 @@ mpp-vars:
     - - "clk_qcom"
       - "clk_rpmh"
       - "cmd_db"
-      - "ext4"
       - "gcc_sc8280xp"
       - "governor_simpleondemand"
       - "icc_bcm_voter"
       - "icc_rpmh"
-      - "jbd2"
-      - "mbcache"
       - "phy_qcom_qmp_ufs"
       - "pinctrl_msm"
       - "pinctrl_sc8280xp"
