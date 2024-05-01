@@ -10,6 +10,7 @@ mpp-vars:
       - bluechi
       - bluechi-agent
       - bluechictl
+      - stalld
 
 pipelines:
 - name: qm_rootfs_base
@@ -123,3 +124,4 @@ pipelines:
     options:
       enabled_services:
       - bluechi-agent.service
+      - stalld.service
