@@ -40,7 +40,7 @@ def parse_arguments(sys_argv):
                         help="object to export, can be passed multiple times")
     parser.add_argument("--output-directory", metavar="DIRECTORY", type=os.path.abspath,
                         help="directory where result objects are stored")
-    parser.add_argument("--arch", metavar="ARCH", type=str, default=platform.machine(),
+    parser.add_argument("--arch", metavar="ARCH", type=str,
                         help="Arch to build for")
     parser.add_argument("--cache-max-size", metavar="SIZE", type=str, default="unlimited",
                         help="maximum size of the cache (bytes) or 'unlimited' for no restriction")
@@ -339,6 +339,13 @@ def run_in_vm(args, manifest, digests, tmpdirname, shell_to_run, checkpoint_ids)
 
 def main():
     args = parse_arguments(sys.argv)
+
+    # Pick default arch from filename (e.g. "foo.x86_64.json")
+    if not args.arch:
+        bn = os.path.basename(args.manifest_path)
+        bn, arch, ext  = bn.split(".", 2)
+        args.arch = arch
+
     manifest = read_manifest(args.manifest_path)
 
     print("Running osbuild on host to download files")

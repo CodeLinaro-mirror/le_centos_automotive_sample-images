@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+
+import sys
+import os
+
+# The sample-images file formats are:
+#   distro-target-the-image-name-imagetype[@optionaltag].arch.someextension
+def split_filename(path):
+    bn = os.path.basename(path)
+    bn, arch, ext  = bn.split(".", 2)
+    dist, target, rest  = bn.split("-", 2)
+
+    tag = ""
+    r = rest.split("@", 1)
+    rest = r[0]
+    if len(r) == 2:
+        tag = r[1]
+
+    image, imagetype = rest.rsplit("-", 1)
+    return {
+        "dist": dist,
+        "target": target,
+        "image": image,
+        "imagetype": imagetype,
+        "arch": arch,
+        "tag": tag
+    }
+
+p = split_filename(sys.argv[2])
+
+filename=p["image"] + ".mpp.yml"
+
+imagedir="images"
+extra_imagedir=sys.argv[1]
+
+if os.path.exists(os.path.join(extra_imagedir, filename)):
+    imagedir=extra_imagedir
+
+print(os.path.join(imagedir, filename))

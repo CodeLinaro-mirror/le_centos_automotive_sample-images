@@ -9,70 +9,150 @@ ESCAPEDSPACE_REPLACEMENT := @@SPACE@@
 handle-escaped-space = $(subst $(ESCAPEDSPACE),$(ESCAPEDSPACE_REPLACEMENT),$1)
 apply-escaped-space = $(subst $(ESCAPEDSPACE_REPLACEMENT),$(SPACE),$1)
 
+# Compute some system info
 HOST_ARCH:=$(shell arch)
+UIDGID := "$(shell id -u):$(shell id -g)"
 
+# Allow overriding basic tools
+AIB=../automotive-image-builder/automotive-image-builder
+OSBUILD=osbuild
+SUDO=sudo
+
+# Compute lists of available things
 ARCHES := x86_64 aarch64
-
-
-export VM=0
-
-OSBUILD_MPP=osbuild-mpp
-
-DEFINES=
-DEFINES_ARGS:=$(foreach def,$(call handle-escaped-space,$(DEFINES)),-D '$(call apply-escaped-space,$(def))')
-MPP_ARGS=
-export OSBUILD_ARGS=
-
-BUILDDIR=_build
-export STOREDIR=$(BUILDDIR)/osbuild_store
-export OUTPUTDIR=$(BUILDDIR)/image_output
+TARGETS := $(shell ${AIB} list-targets)
+DISTROS := $(shell ${AIB} list-dist)
+IMAGETYPES := regular ostree
+FORMATS := img qcow2 oci.tar repo oci-archive rootfs ext4 tar aboot oci-archive+qcow2 oci-archive+img rpmlist
+MANIFESTS := $(wildcard images/*.mpp.yml)
 
 IMAGEDIR=
 
-DISTROS := $(basename $(basename $(notdir f,$(wildcard distro/*.ipp.yml))))
-MANIFESTS := $(wildcard images/*.mpp.yml) $(foreach DIR,$(IMAGEDIR),$(wildcard $(DIR)/*))
+# Basic output directories
+BUILDDIR=_build
+STOREDIR=$(BUILDDIR)/osbuild_store
+OUTPUTDIR=$(BUILDDIR)/image_output
 
-EXTRA_MPP_ARGS= # For internal use
-ifdef OSTREE_REPO
-EXTRA_MPP_ARGS +=-D ostree_parent_refs='$(shell tools/ot-refs $(OSTREE_REPO))'
+# Allow specifying VM=1 to build in a vm
+VM=0
+ifeq ($(VM), 1)
+_SUDO=
+_OSBUILD=osbuildvm/osbuildvm
+SUDOARG=--nosudo
+else
+# Only use sudo when not run as root
+ifeq (${UIDGID}, "0:0")
+_SUDO=
+_OSBUILD="${OSBUILD}"
+else
+_SUDO=${SUDO}
+_OSBUILD=${SUDO} ${OSBUILD}
+endif
+SUDOARG=
 endif
 
-export CACHESIZE=1GB
-export CHECKPOINTS=build
-IMAGETYPES := regular ostree
-FORMATS := img qcow2 oci.tar repo oci-archive rootfs ext4 tar aboot oci-archive+qcow2 oci-archive+img rpmlist
-aarch64_TARGETS := \
-	beagleplay \
-	abootqemu \
-	abootqemukvm \
-	am62sk \
-	am69sk \
-	j784s4evm \
-	tda4vm_sk \
-	ridesx4 \
-	rpi4 \
-	qdrive3 \
-	ccimx93dvk
-COMMON_TARGETS := qemu aws
-HOST_TARGETS := $(COMMON_TARGETS) $($(HOST_ARCH)_TARGETS)
-ALL_TARGETS := $(COMMON_TARGETS) $(foreach a,$(ARCHES), $($(a)_TARGETS))
+# Allow specifying extra defines as makefile arguments
+DEFINES=
+DEFINE_FILE=
+EXTEND_DEFINES=
+MPP_ARGS=
+DEFINES_ARGS:=$(foreach def,$(call handle-escaped-space,$(DEFINES)),--define '$(call apply-escaped-space,$(def))') $(foreach df,$(DEFINE_FILE),--define-file '$(df)') $(foreach def,$(call handle-escaped-space,$(EXTEND_DEFINES)),--extend-define '$(call apply-escaped-space,$(def))')
+MPP_ARGS=
+MPP_ARGS_ESCAPED:=$(shell for def in $(MPP_ARGS) ; do echo -n "--mpp-arg=$${def@Q} "; done)
 
-manifest-get-name = $(basename $(basename $(notdir $1)))
-manifest-get-dir = $(notdir $(patsubst %/,%,$(dir $1)))
-image-name-noarch = $1-$3-$(call manifest-get-name,$2)-$4
-image-name = $(call image-name-noarch,$1,$2,$3,$4).$5
+# Allow specifying custom max cache size
+CACHESIZE = 1GB
 
-# variable name for image type
-regular_IMAGETYPE := regular
-ostree_IMAGETYPE := ostree
+AIB_GEN_ARGS = $(DEFINES_ARGS) ${MPP_ARGS_ESCAPED}
+AIB_BUILD_ARGS = --build-dir=$(BUILDDIR) ${SUDOARG} --cache-max-size=$(CACHESIZE) $(AIB_GEN_ARGS)
+
+# Allow specifying extra ostree repo for output when building an image
+ifdef OSTREE_REPO
+AIB_BUILD_ARGS += --ostree-repo $(OSTREE_REPO)
+endif
+
+# We pre-create all the toplevel dirs, so that they are owned by the user, not root (when created under sudo)
+.PHONY: $(BUILDDIR)
+$(BUILDDIR):
+	@mkdir -p $(BUILDDIR)
+	@mkdir -p $(STOREDIR)/{objects,refs,sources/org.osbuild.files,tmp}
+	@mkdir -p $(OUTPUTDIR)
+
+# For things that depend on external things (like dnf repos, etc) that we can't properly check
+-PHONY: rebuild-always
+rebuild-always:
+
+$(BUILDDIR)/%.json: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose compose ${shell tools/flags-from-filename $@} ${AIB_GEN_ARGS} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# A full set of partitions in qcow2 format
+%.qcow2: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# A full set of partitions in raw image format
+%.img: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# A container with the rootfs
+%.oci.tar: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# A container oci archive with the rootfs
+%.oci-archive: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# oci-archive and qcow2
+%.oci-archive+qcow2: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# oci-archive and img
+%.oci-archive+img: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# An ostree repository with the rootfs commit
+%.repo: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# The rootfs as a directory
+%.rootfs: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# A single-partition ext4 image
+%.ext4: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# A tarfile of the rootfs
+%.tar: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+# A directory with the android-style boot and system partition images
+%.aboot: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+%.rpmlist: $(BUILDDIR) rebuild-always
+	$(AIB) --verbose build ${shell tools/flags-from-filename $@} ${AIB_BUILD_ARGS} ${shell tools/buildflags-from-filename $@} ${shell tools/image-from-filename "${IMAGEDIR}" $@} $@
+
+%.aboot.simg : %.aboot
+	img2simg $</rootfs.img $</rootfs.simg
+	rm $</rootfs.img
+
+%.ext4.simg : %.ext4
+	img2simg $< $@
+	rm $<
+
+%.simg : %.img
+	img2simg $< $@
+	rm $<
+
+%.tar.gz : %.tar
+	gzip -f $<
 
 help:
 	@echo
-	@echo This makefile is a wrapper around osbuild-mpp and osbuild to easily build images
+	@echo This makefile is a wrapper around automotive-image-builder and osbuild to easily build images
 	@echo
 	@echo To build a raw image, run \"make image.img\", or to build a qcow2 image, run \"make image.qcow2\".
-	@echo This will build any image from a file called \"image.mpp.yml\" in the \"images\" subdirectory. You can
-	@echo pass IMAGEDIR=/some/other/path to make also to pick up manifests from an external directory.
+	@echo This will build any image from a file called \"image.mpp.yml\" in the \"images\" subdirectory.
 	@echo
 	@echo For example, to build a minimal qcow2 image with ostree support targeting qemu, run:
 	@echo '  make cs9-qemu-minimal-ostree.$(HOST_ARCH).qcow2'
@@ -89,16 +169,16 @@ help:
 	@echo \ \* .aboot: Generate an ext4 root filesystem and an android boot image \(for aboot targets\)
 	@echo \ \* .rpmlist: Generate an json file listing the rpms used in the image
 	@echo
-	@echo You can pass variable declarations to osbuild-mpp with the DEFINES make variable.
-	@echo Multiple defines are separated by space, if you need a space inside a value escape it using \"\\ \".
+	@echo You can pass variable declarations to osbuild-mpp with the DEFINES or DEFINE_FILE make variables.
+	@echo DEFINE_FILE takes as argument a filename to a json dict file that contains the variables to set.
+	@echo Multiple defines in DEFINES are separated by space, if you need a space inside a value escape it using \"\\ \".
 	@echo For example, to add extra rpms to a minimal regular image, use:
 	@echo "  make cs9-qemu-minimal-regular.$(HOST_ARCH).qcow2 DEFINES='extra_rpms=[\"gdb\",\"strace\"]'"
 	@echo
-	@echo To easily run the image with qemu, you can use the included runvm tool, like:
-	@echo \ \ ./runvm cs9-qemu-minimal-regular.$(HOST_ARCH).qcow2
+	@echo To easily run the image with qemu, you can use the image runner tool, like:
+	@echo \ \ automotive-image-runner cs9-qemu-minimal-regular.$(HOST_ARCH).qcow2
 	@echo
 	@echo There are some additional targets:
-	@echo  \ \ manifests: generates resolved json manifests for all images without building them.
 	@echo  \ \ clean_caches: Removes intermediate image build artifacts \(that improve rebuild speed\)
 	@echo  \ \ clean_downloads: Removes files downloaded during image builds
 	@echo  \ \ clean: Run clean_caches and clean_downloads
@@ -121,63 +201,17 @@ help:
 	@echo Available image targets can be listed with \"make list-targets\"
 	@echo
 
+manifest-get-name = $(basename $(basename $(notdir $1)))
+manifest-get-dir = $(notdir $(patsubst %/,%,$(dir $1)))
+image-name-noarch = $1-$3-$(call manifest-get-name,$2)-$4
+image-name = $(call image-name-noarch,$1,$2,$3,$4).$5
+
 list-targets:
 	$(info Available image targets (for ${HOST_ARCH} ) are:)
 	$(info )
-	@$(foreach d, $(DISTROS), $(foreach m, $(MANIFESTS), $(foreach t, $(HOST_TARGETS), $(foreach i,$(IMAGETYPES), $(info  $(NULL)  $(call image-name,$d,$m,$t,$i,$(HOST_ARCH)).[$(subst $(SPACE),$(COMMA),$(FORMATS))];)))) )
+	@$(foreach d, $(DISTROS), $(foreach m, $(MANIFESTS), $(foreach t, $(TARGETS), $(foreach i,$(IMAGETYPES), $(info  $(NULL)  $(call image-name,$d,$m,$t,$i,$(HOST_ARCH)).[$(subst $(SPACE),$(COMMA),$(FORMATS))];)))) )
 	@echo
 
-# We pre-create all the toplevel dirs, so that they are owned by the user, not root (when created under sudo)
-.PHONY: $(BUILDDIR)
-$(BUILDDIR):
-	@mkdir -p $(BUILDDIR)
-	@mkdir -p $(STOREDIR)/{objects,refs,sources/org.osbuild.files,tmp}
-	@mkdir -p $(OUTPUTDIR)
-
-# Template rule for producing osbuild json manifest from mpp yaml and image type
-# $1 == distro name
-# $2 == yaml manifest path
-# $3 == Target name
-# $4 == Image type
-# $5 == Arch
-define json-rule
-$(BUILDDIR)/$(call image-name,$1,$2,$3,$4,$5).json: $2 $(BUILDDIR)
-	$(OSBUILD_MPP) -I . -D image_type="\"$($4_IMAGETYPE)\"" -D arch=\"$5\" -D distro_name="\"$1\"" -D target="\"$3\"" $(DEFINES_ARGS) $(EXTRA_MPP_ARGS) $(MPP_ARGS) $$< $$@
-.PHONY: $(BUILDDIR)/$(call image-name,$1,$2,$3,$4,$5).json
-endef
-
-$(foreach d, $(DISTROS), \
- $(foreach m, $(MANIFESTS), \
-  $(foreach a,$(ARCHES), \
-   $(foreach t,$(COMMON_TARGETS) $($(a)_TARGETS), \
-    $(foreach i,$(IMAGETYPES), \
-     $(eval $(call json-rule,$d,$m,$t,$i,$a)))))))
-
-# Template rule for producing image from json manifest
-# $1 == distro name
-# $2 == Manifest path
-# $3 == Target
-# $4 == Image type
-# $5 == Arch
-# $6 == Export format (extension)
-define image-rule
-$(call image-name,$1,$2,$3,$4,$5).$6: $(BUILDDIR)/$(call image-name,$1,$2,$3,$4,$5).json
-	@tools/runosbuild "$$@" "$$<" "$3" "$4" "$5" "$6"
-
-$(call image-name-noarch,$1,$2,$3,$4)@%.$5.$6: $(BUILDDIR)/$(call image-name,$1,$2,$3,$4,$5).json
-	@tools/runosbuild "$$@" "$$<" "$3" "$4" "$5" "$6"
-endef
-
-$(foreach d, $(DISTROS), \
- $(foreach m, $(MANIFESTS), \
-  $(foreach a,$(ARCHES), \
-   $(foreach t, $(COMMON_TARGETS) $($(a)_TARGETS), \
-    $(foreach f,$(FORMATS), \
-     $(foreach i,$(IMAGETYPES), \
-      $(eval $(call image-rule,$d,$m,$t,$i,$a,$f))))))))
-
-# Rule to pre-generate all manifests
-manifests: $(foreach d, $(DISTROS),$(foreach m, $(MANIFESTS), $(foreach a,$(ARCHES), $(foreach t, $(COMMON_TARGETS) $($(a)_TARGETS), $(foreach i,$(IMAGETYPES), $(BUILDDIR)/$(call image-name,$d,$m,$t,$i,$a).json)))))
 
 .PHONY: clean_downloads
 clean_downloads:
@@ -194,37 +228,14 @@ clean_caches:
 .PHONY: clean
 clean: clean_downloads clean_caches
 
-ifeq ($(VM), 1)
-VM_SUDO=
-VM_OSBUILD="osbuildvm/osbuildvm --arch=$(HOST_ARCH)"
-else
-VM_SUDO=sudo
-VM_OSBUILD=sudo osbuild
-endif
-
 .PHONY: osbuildvm-images
 osbuildvm-images: $(BUILDDIR)
-	osbuild-mpp osbuildvm/osbuildvm.mpp.yml _build/osbuildvm-$(HOST_ARCH).json
-	$(VM_OSBUILD) --store $(STOREDIR) --output-directory $(OUTPUTDIR) --export osbuildvm _build/osbuildvm-$(HOST_ARCH).json
+	osbuild-mpp osbuildvm/osbuildvm.mpp.yml _build/osbuildvm.$(HOST_ARCH).json
+	$(_OSBUILD) --store $(STOREDIR) --output-directory $(OUTPUTDIR) --export osbuildvm _build/osbuildvm.$(HOST_ARCH).json
 	cp $(OUTPUTDIR)/osbuildvm/disk.qcow2 _build/osbuildvm-$(HOST_ARCH).img
 	cp $(OUTPUTDIR)/osbuildvm/initramfs _build/osbuildvm-$(HOST_ARCH).initramfs
 	cp $(OUTPUTDIR)/osbuildvm/vmlinuz _build/osbuildvm-$(HOST_ARCH).vmlinuz
-	$(VM_SUDO) rm -rf $(OUTPUTDIR)/osbuildvm
-
-%.aboot.simg : %.aboot
-	img2simg $</rootfs.img $</rootfs.simg
-	rm $</rootfs.img
-
-%.ext4.simg : %.ext4
-	img2simg $< $@
-	rm $<
-
-%.simg : %.img
-	img2simg $< $@
-	rm $<
-
-%.tar.gz : %.tar
-	gzip -f $<
+	$(_SUDO) rm -rf $(OUTPUTDIR)
 
 # Images and targets used to compute the core RPM set:
 CORE_IMAGES := qm-minimal
