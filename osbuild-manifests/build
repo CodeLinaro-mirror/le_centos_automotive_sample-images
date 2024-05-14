@@ -73,5 +73,5 @@ FLAGS="$(tools/flags-from-filename $OUTPUT) $(tools/buildflags-from-filename $OU
 IMAGE=$(tools/image-from-filename "$IMAGEDIR" "$OUTPUT")
 
 mkdir -p _build/osbuild_store _build/image_output
-echo Running: automotive-image-builder  --verbose  build  --build-dir=_build --cache-max-size=1GB $FLAGS "$IMAGE" "$OUTPUT"
-${AIB} --verbose  build  --build-dir=_build --cache-max-size=1GB $FLAGS "$IMAGE" "$OUTPUT"
+echo Running: automotive-image-builder  --verbose  build  --build-dir=_build --cache-max-size=1GB $FLAGS "$@" "$IMAGE" "$OUTPUT"
+${AIB} --verbose  build  --build-dir=_build --cache-max-size=1GB $FLAGS "$@" "$IMAGE" "$OUTPUT"
