@@ -16,12 +16,18 @@ def split_filename(path):
     if len(r) == 2:
         tag = r[1]
 
-    image, imagetype = rest.rsplit("-", 1)
+    image, mode = rest.rsplit("-", 1)
+
+    if mode == "ostree":
+        mode = "image"
+    if mode == "regular":
+        mode = "package"
+
     return {
         "dist": dist,
         "target": target,
         "image": image,
-        "imagetype": imagetype,
+        "mode": mode,
         "arch": arch,
         "tag": tag
     }
@@ -33,4 +39,4 @@ except:
     print(f"Invalid image name format '{path}'", file=sys.stderr)
     sys.exit(1)
 
-print(f'--distro {p["dist"]} --target {p["target"]} --image-type {p["imagetype"]}  --arch {p["arch"]}')
+print(f'--distro {p["dist"]} --target {p["target"]} --mode {p["mode"]}  --arch {p["arch"]}')
