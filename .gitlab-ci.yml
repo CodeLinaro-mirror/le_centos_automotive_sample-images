@@ -16,6 +16,7 @@ trigger-pipeline:
         - osbuild-manifests/Makefile
         - osbuild-manifests/*/*.yml
         - osbuild-manifests/files/*
+        - automotive-image-builder
 
     # Disable pipeline's run otherwise
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
