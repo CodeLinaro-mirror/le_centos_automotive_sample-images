@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 
-AIB=../automotive-image-builder/automotive-image-builder
+AIB=${AIB:=../automotive-image-builder/automotive-image-builder}
 
 HOST_ARCH=$(arch)
 OUTPUT=
