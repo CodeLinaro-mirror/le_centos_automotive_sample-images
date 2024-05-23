@@ -19,7 +19,17 @@ pipelines:
 - name: rootfs
   build: name:build
   stages:
-  - type: org.osbuild.noop
+  - type: org.osbuild.rpm
+    inputs:
+      packages:
+        type: org.osbuild.files
+        origin: org.osbuild.source
+        mpp-depsolve:
+          architecture: $arch
+          module-platform-id: $distro_module_id
+          repos:
+            mpp-eval: image_repos
+          packages: [ "glibc" ]
 
 - mpp-import-pipelines:
     path: include/image.ipp.yml
