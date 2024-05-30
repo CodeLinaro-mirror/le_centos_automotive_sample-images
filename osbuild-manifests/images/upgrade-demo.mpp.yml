@@ -2,17 +2,9 @@ version: '2'
 mpp-vars:
   name: upgrade-demo
 pipelines:
-- mpp-import-pipelines:
-    path: include/build.ipp.yml
 - name: rootfs
   build: name:build
   stages:
-  - type: org.osbuild.kernel-cmdline
-    options:
-      root_fs_uuid:
-        mpp-eval: rootfs_uuid
-      kernel_opts:
-        mpp-eval: ''' '' .join(kernel_opts)'
   - type: org.osbuild.rpm
     options:
       gpgkeys:
@@ -67,5 +59,3 @@ pipelines:
     options:
       paths:
         - path: /var/lib/containers
-- mpp-import-pipelines:
-    path: include/image.ipp.yml

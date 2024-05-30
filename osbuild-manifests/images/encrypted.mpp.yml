@@ -13,17 +13,9 @@ mpp-vars:
   extra_boot_rpms:
     - clevis-dracut
 pipelines:
-- mpp-import-pipelines:
-    path: include/build.ipp.yml
 - name: rootfs
   build: name:build
   stages:
-  - type: org.osbuild.kernel-cmdline
-    options:
-      root_fs_uuid:
-        mpp-eval: rootfs_uuid
-      kernel_opts:
-        mpp-eval: ''' '' .join(kernel_opts)'
   - type: org.osbuild.rpm
     options:
       gpgkeys:
@@ -52,5 +44,3 @@ pipelines:
             - - autosig-sample-tpm-enroll
           excludes:
           - dracut-config-rescue
-- mpp-import-pipelines:
-    path: include/image.ipp.yml

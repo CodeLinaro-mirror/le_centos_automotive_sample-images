@@ -5,17 +5,9 @@ mpp-vars:
   kernel_opts:
     - rcupdate.rcu_normal_after_boot=1 # This is the default, but now its easy to change
 pipelines:
-- mpp-import-pipelines:
-    path: include/build.ipp.yml
 - name: rootfs
   build: name:build
   stages:
-  - type: org.osbuild.kernel-cmdline
-    options:
-      root_fs_uuid:
-        mpp-eval: rootfs_uuid
-      kernel_opts:
-        mpp-eval: ''' '' .join(kernel_opts)'
   - type: org.osbuild.rpm
     options:
       gpgkeys:
@@ -82,5 +74,3 @@ pipelines:
             mpp-eval: guest_gid
           uid:
             mpp-eval: guest_uid
-- mpp-import-pipelines:
-    path: include/image.ipp.yml

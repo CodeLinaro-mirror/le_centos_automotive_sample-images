@@ -4,17 +4,9 @@ mpp-vars:
   use_containers_extra_store: true
   # image_size: '17179869184'
 pipelines:
-- mpp-import-pipelines:
-    path: include/build.ipp.yml
 - name: rootfs
   build: name:build
   stages:
-  - type: org.osbuild.kernel-cmdline
-    options:
-      root_fs_uuid:
-        mpp-eval: rootfs_uuid
-      kernel_opts:
-        mpp-eval: ''' '' .join(kernel_opts)'
   - type: org.osbuild.rpm
     options:
       gpgkeys:
@@ -133,5 +125,3 @@ pipelines:
     options:
       enabled_services:
       - radio.service
-- mpp-import-pipelines:
-    path: include/image.ipp.yml
