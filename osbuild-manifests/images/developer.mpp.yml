@@ -54,10 +54,13 @@ pipelines:
               - clang
               - dwarves
               - gcc-plugin-devel
+              - gperf
+              - kmod-devel
               - libcap-devel
               - libcap-ng-devel
               - libmnl-devel
               - llvm
+              - meson
               - net-tools
               - numactl-devel
               - openssh-clients
@@ -65,6 +68,7 @@ pipelines:
               - perl-devel
               - python3-devel
               - python3-docutils
+              - python3-jinja2
               - rsync
               - iputils
               - iproute
