@@ -120,6 +120,12 @@ pipelines:
       - from:
           mpp-format-string: input://inlinefile/{embedded['empty']}
         to: tree:///usr/share/containers/storage/overlay-layers/layers.lock
+  - type: org.osbuild.groups
+    options:
+      groups:
+        guest:
+          gid:
+            mpp-eval: guest_gid
   - type: org.osbuild.users
     options:
       users:

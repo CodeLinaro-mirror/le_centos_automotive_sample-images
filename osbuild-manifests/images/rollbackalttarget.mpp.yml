@@ -33,6 +33,12 @@ pipelines:
             - - ostree-rollback-to-rescue
           excludes:
           - dracut-config-rescue
+  - type: org.osbuild.groups
+    options:
+      groups:
+        guest:
+          gid:
+            mpp-eval: guest_gid
   - type: org.osbuild.users
     options:
       users:

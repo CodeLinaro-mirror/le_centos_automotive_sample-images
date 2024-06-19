@@ -77,6 +77,12 @@ pipelines:
       - from:
           mpp-format-string: input://inlinefile2/{embedded['engine.container']}
         to: tree:///etc/containers/systemd/engine.container
+  - type: org.osbuild.groups
+    options:
+      groups:
+        guest:
+          gid:
+            mpp-eval: guest_gid
   - type: org.osbuild.users
     options:
       users:
