@@ -34,7 +34,7 @@ For more details, see this [tutorial](https://www.vogella.com/tutorials/GitSubmo
 ## Further documentation
 
 Documentation for making images are included in the
-`osbuild-manifests/Makefile` using either `make` or `make list-targets`
+`Makefile` using either `make` or `make list-targets`
 
 Further information about this repository is kept up to date in the
 Automotive SIG documentation website. For more information, visit:
