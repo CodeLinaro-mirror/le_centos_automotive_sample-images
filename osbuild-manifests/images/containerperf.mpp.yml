@@ -64,6 +64,12 @@ pipelines:
         type: containers-storage
         storage-path:
           mpp-eval: containers_extra_store
+  - type: org.osbuild.groups
+    options:
+      groups:
+        guest:
+          gid:
+            mpp-eval: guest_gid
   - type: org.osbuild.users
     options:
       users:
