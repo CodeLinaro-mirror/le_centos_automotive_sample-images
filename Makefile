@@ -14,7 +14,7 @@ HOST_ARCH:=$(shell arch)
 UIDGID := "$(shell id -u):$(shell id -g)"
 
 # Allow overriding basic tools
-AIB=../automotive-image-builder/automotive-image-builder
+AIB=automotive-image-builder/automotive-image-builder
 OSBUILD=osbuild
 SUDO=sudo
 
