@@ -198,19 +198,6 @@ help:
 	@echo actual building. This means that you don\'t need sudo rights to run osbuild, and it means
 	@echo architectures other than the current ones can be built.
 	@echo
-	@echo Available image targets can be listed with \"make list-targets\"
-	@echo
-
-manifest-get-name = $(basename $(basename $(notdir $1)))
-manifest-get-dir = $(notdir $(patsubst %/,%,$(dir $1)))
-image-name-noarch = $1-$3-$(call manifest-get-name,$2)-$4
-image-name = $(call image-name-noarch,$1,$2,$3,$4).$5
-
-list-targets:
-	$(info Available image targets (for ${HOST_ARCH} ) are:)
-	$(info )
-	@$(foreach d, $(DISTROS), $(foreach m, $(MANIFESTS), $(foreach t, $(TARGETS), $(foreach i,$(IMAGETYPES), $(info  $(NULL)  $(call image-name,$d,$m,$t,$i,$(HOST_ARCH)).[$(subst $(SPACE),$(COMMA),$(FORMATS))];)))) )
-	@echo
 
 .PHONY: clean_downloads
 clean_downloads:
