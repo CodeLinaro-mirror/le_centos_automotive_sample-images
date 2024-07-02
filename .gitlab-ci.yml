@@ -13,9 +13,10 @@ trigger-pipeline:
     # Run full pipeline if there are changes to osbuild-manifests
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
-        - osbuild-manifests/Makefile
-        - osbuild-manifests/*/*.yml
-        - osbuild-manifests/files/*
+        - Makefile
+        - images/*.yml
+        - files/*
+        - tools/*
         - automotive-image-builder
 
     # Disable pipeline's run otherwise
