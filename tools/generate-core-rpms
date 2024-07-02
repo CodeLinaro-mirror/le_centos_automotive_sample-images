@@ -1,0 +1,41 @@
+#!/usr/bin/bash
+
+set -e
+
+AIB=${AIB:=automotive-image-builder/automotive-image-builder}
+
+if [ "$#" != 2 ]; then
+   echo "Missing args: distro arch"
+   exit 1
+fi
+
+DISTRO=$1
+ARCH=$2
+
+# Images and targets used to compute the core RPM set:
+IMAGES="qm-minimal"
+TARGETS="qemu"
+if [ $ARCH == aarch64 ] ; then
+    TARGETS="$TARGETS ridesx4"
+fi
+
+MODES="image package"
+TMPDIR=$(mktemp -d)
+
+extract_rpmlist() {
+    local OSBUILD_MANIFEST=$1
+    local RPMLISTDIGEST=$(jq -r '.pipelines[] | select(.name == "rpmlist") .stages[0].inputs.inlinefile.references | keys[0]' $OSBUILD_MANIFEST)
+    jq -r '.sources . "org.osbuild.inline" .items . "'$RPMLISTDIGEST'" .data ' $OSBUILD_MANIFEST | base64 --decode | jq -r ".rootfs | keys[]"
+}
+
+JSONS=""
+for IMAGE in $IMAGES; do
+    for MODE in $MODES; do
+        for TARGET in $TARGETS; do
+            ${AIB} compose --distro $DISTRO --target $TARGET --mode $MODE --arch $ARCH "images/$IMAGE.mpp.yml" $TMPDIR/osbuild.json
+            extract_rpmlist $TMPDIR/osbuild.json
+        done
+    done
+done | sort | uniq
+
+rm -rf $TMPDIR

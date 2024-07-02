@@ -212,7 +212,6 @@ list-targets:
 	@$(foreach d, $(DISTROS), $(foreach m, $(MANIFESTS), $(foreach t, $(TARGETS), $(foreach i,$(IMAGETYPES), $(info  $(NULL)  $(call image-name,$d,$m,$t,$i,$(HOST_ARCH)).[$(subst $(SPACE),$(COMMA),$(FORMATS))];)))) )
 	@echo
 
-
 .PHONY: clean_downloads
 clean_downloads:
 	sudo rm -rf _build/osbuild_store/sources/org.osbuild.files/*
@@ -237,17 +236,13 @@ osbuildvm-images: $(BUILDDIR)
 	cp $(OUTPUTDIR)/osbuildvm/vmlinuz _build/osbuildvm-$(HOST_ARCH).vmlinuz
 	$(_SUDO) rm -rf $(OUTPUTDIR)
 
-# Images and targets used to compute the core RPM set:
-CORE_IMAGES := qm-minimal
-CORE_TARGETS := qemu
-aarch64_CORE_TARGETS := ridesx4
-
 # Template rule for producing core rpm lists
 # $1 == distro name
 # $2 == Arch
 define core-rpms-rule
-$1-core-rpms-$2.txt: $(foreach t, $(IMAGETYPES), $(foreach i, $(CORE_IMAGES), $(foreach k, $(CORE_TARGETS) $($2_CORE_TARGETS), $1-$k-$i-$t.$2.rpmlist)))
-	jq  -r ".[] | .rootfs | keys[]" -s $$^ | sort | uniq > $$@
+.PHONY: $1-core-rpms-$2.txt
+$1-core-rpms-$2.txt:
+	tools/generate-core-rpms $1 $2 > $$@
 endef
 
 $(foreach d, $(DISTROS), \
