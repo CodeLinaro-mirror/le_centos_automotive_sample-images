@@ -39,5 +39,13 @@ SCRIPTPATH=$(dirname "$SCRIPT")
 
 cd "$SCRIPTPATH"
 
-podman run -v /dev:/dev -v "$PWD":"$PWD" --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "cd $PWD/; make $*"
+if [ "$(uname -o)" = "Darwin" ]; then
+  EXEC="rm -rf /root/aib-work; cp -R "$PWD" /root/aib-work; cd /root/aib-work; cp -f /usr/bin/osbuild .; chcon system_u:object_r:install_exec_t:s0 osbuild; touch .ts; PATH=.:\$PATH make $*; find . -maxdepth 1 -type f -cnewer .ts | xargs -rt mv -t $PWD/"
+  SHARE_ROOT="-v /root:/root"
+else
+  EXEC="cd $PWD/; make $*"
+  SHARE_ROOT=
+fi
+
+podman run -v /dev:/dev -v "$PWD":"$PWD" $SHARE_ROOT --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "$EXEC"
 
