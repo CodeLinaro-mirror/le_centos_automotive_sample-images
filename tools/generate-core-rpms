@@ -25,7 +25,8 @@ TMPDIR=$(mktemp -d)
 extract_rpmlist() {
     local OSBUILD_MANIFEST=$1
     local RPMLISTDIGEST=$(jq -r '.pipelines[] | select(.name == "rpmlist") .stages[0].inputs.inlinefile.references | keys[0]' $OSBUILD_MANIFEST)
-    jq -r '.sources . "org.osbuild.inline" .items . "'$RPMLISTDIGEST'" .data ' $OSBUILD_MANIFEST | base64 --decode | jq -r ".rootfs | keys[]"
+    jq -r '.sources . "org.osbuild.inline" .items . "'$RPMLISTDIGEST'" .data ' $OSBUILD_MANIFEST | base64 --decode |
+         jq -r '.rootfs | to_entries | .[] | .key + "\t(" + (.value.sourcerpm | rtrimstr(".src.rpm"))  + ")"'
 }
 
 JSONS=""
