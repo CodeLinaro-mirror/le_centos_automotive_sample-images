@@ -20,8 +20,8 @@ SUDO=sudo
 
 # Compute lists of available things
 ARCHES := x86_64 aarch64
-TARGETS := $(shell ${AIB} list-targets)
-DISTROS := $(shell ${AIB} list-dist)
+TARGETS := $(shell ${AIB} list-targets --quiet)
+DISTROS := $(shell ${AIB} list-dist --quiet)
 IMAGETYPES := regular ostree
 FORMATS := img qcow2 oci.tar repo oci-archive rootfs ext4 tar aboot oci-archive+qcow2 oci-archive+img rpmlist
 MANIFESTS := $(wildcard images/*.mpp.yml)

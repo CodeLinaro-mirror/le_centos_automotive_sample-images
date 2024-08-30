@@ -10,8 +10,8 @@ function usage {
          echo
          echo "Where IMAGENAME is of the form DISTRO-TARGET-IMAGENAME-IMAGETYPE.ARCH.EXPORT"
          echo
-         echo " DISTRO options: $($AIB list-dist | tr '\n' ' ')"
-         echo " TARGET options: $($AIB list-targets | tr '\n' ' ')"
+         echo " DISTRO options: $($AIB list-dist --quiet | tr '\n' ' ')"
+         echo " TARGET options: $($AIB list-targets --quiet | tr '\n' ' ')"
          echo " IMAGENAME is the filename in images/ or in IMAGEDIR"
          echo " IMAGETYPE options: ostree regular"
          echo " EXPORT options:"
