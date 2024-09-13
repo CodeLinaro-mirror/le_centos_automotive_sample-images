@@ -4,7 +4,7 @@ set -e
 
 usage() {
     echo "Usage:"
-    echo "  auto-image-builder.sh [OPTION...] MAKE_ARGS"
+    echo "  auto-image-builder.sh [OPTION...] AUTOMOTIVE_IMAGE_BUILDER_ARGUMENTS"
     echo
     echo "Options:"
     echo "  -h,--help                - Display usage"
@@ -17,7 +17,7 @@ while [[ $# -gt 0 ]]; do
   case $1 in
     -h|--help)
       usage
-      exit 0
+      break
       ;;
     -n|--nopull)
       PULL_ARG=
@@ -39,13 +39,12 @@ SCRIPTPATH=$(dirname "$SCRIPT")
 
 cd "$SCRIPTPATH"
 
+EXEC="cd /host; automotive-image-builder $*"
+SHARE_PODMAN_MACHINE_ROOT=
 if [ "$(uname -o)" = "Darwin" ]; then
-  EXEC="rm -rf /root/aib-work; cp -R "$PWD" /root/aib-work; cd /root/aib-work; cp -f /usr/bin/osbuild .; chcon system_u:object_r:install_exec_t:s0 osbuild; touch .ts; PATH=.:\$PATH make $*; find . -maxdepth 1 -type f -cnewer .ts | xargs -rt mv -t $PWD/"
-  SHARE_ROOT="-v /root:/root"
-else
-  EXEC="cd $PWD/; make $*"
-  SHARE_ROOT=
+    EXEC="rm -rf /root/aib-work; mkdir /root/aib-work; cp -f /usr/bin/osbuild /root/aib-work/osbuild; chcon system_u:object_r:install_exec_t:s0 /root/aib-work/osbuild; export PATH=/root/aib-work:\$PATH; export OSBUILD_BUILDDIR=/root/aib-work; $EXEC"
+  SHARE_PODMAN_MACHINE_ROOT="-v /root:/root"
 fi
 
-podman run -v /dev:/dev -v "$PWD":"$PWD" $SHARE_ROOT --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "$EXEC"
+podman run -v /dev:/dev -v "$PWD":/host $SHARE_PODMAN_MACHINE_ROOT --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "$EXEC"
 
