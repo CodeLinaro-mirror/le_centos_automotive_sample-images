@@ -97,29 +97,6 @@ pipelines:
               - auto-apps
           excludes:
           - dracut-config-rescue
-  - type: org.osbuild.mkdir
-    options:
-      paths:
-      - path: /usr/share/containers/storage/overlay-images
-        parents: true
-      - path: /usr/share/containers/storage/overlay-layers
-        parents: true
-  - type: org.osbuild.copy
-    inputs:
-      inlinefile:
-        type: org.osbuild.files
-        origin: org.osbuild.source
-        mpp-embed:
-          id: empty
-          path: ../files/empty
-    options:
-      paths:
-      - from:
-          mpp-format-string: input://inlinefile/{embedded['empty']}
-        to: tree:///usr/share/containers/storage/overlay-images/images.lock
-      - from:
-          mpp-format-string: input://inlinefile/{embedded['empty']}
-        to: tree:///usr/share/containers/storage/overlay-layers/layers.lock
   - type: org.osbuild.groups
     options:
       groups:
