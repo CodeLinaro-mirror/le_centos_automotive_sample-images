@@ -12,31 +12,21 @@ fi
 DISTRO=$1
 ARCH=$2
 
-# Images and targets used to compute the core RPM set:
-IMAGES="qm-minimal"
+# Targets used to compute the core RPM set:
 TARGETS="qemu"
 if [ $ARCH == aarch64 ] ; then
     TARGETS="$TARGETS ridesx4"
 fi
 
 MODES="image package"
-TMPDIR=$(mktemp -d)
 
 extract_rpmlist() {
-    local OSBUILD_MANIFEST=$1
-    local RPMLISTDIGEST=$(jq -r '.pipelines[] | select(.name == "rpmlist") .stages[0].inputs.inlinefile.references | keys[0]' $OSBUILD_MANIFEST)
-    jq -r '.sources . "org.osbuild.inline" .items . "'$RPMLISTDIGEST'" .data ' $OSBUILD_MANIFEST | base64 --decode |
-         jq -r '.rootfs | to_entries | .[] | .key + "\t(" + (.value.sourcerpm | rtrimstr(".src.rpm"))  + ")"'
+    jq -r '.rootfs | to_entries | .[] | .key + "\t(" + (.value.sourcerpm | rtrimstr(".src.rpm"))  + ")"'
 }
 
 JSONS=""
-for IMAGE in $IMAGES; do
-    for MODE in $MODES; do
-        for TARGET in $TARGETS; do
-            ${AIB} compose --distro $DISTRO --target $TARGET --mode $MODE --arch $ARCH "images/$IMAGE.mpp.yml" $TMPDIR/osbuild.json
-            extract_rpmlist $TMPDIR/osbuild.json
-        done
+for MODE in $MODES; do
+    for TARGET in $TARGETS; do
+        ${AIB} list-rpms --define use_qm=true --distro $DISTRO --target $TARGET --mode $MODE --arch $ARCH - | extract_rpmlist
     done
 done | sort | uniq
-
-rm -rf $TMPDIR
