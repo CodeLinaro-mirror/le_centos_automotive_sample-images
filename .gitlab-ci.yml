@@ -18,6 +18,7 @@ trigger-pipeline:
         - files/*
         - tools/*
         - automotive-image-builder
+        - auto-image-builder.sh
 
     # Disable pipeline's run otherwise
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
