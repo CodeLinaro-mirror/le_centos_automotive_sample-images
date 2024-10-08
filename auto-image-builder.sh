@@ -11,8 +11,18 @@ usage() {
     echo
 }
 
+SCRIPT=$(realpath "$0")
+SCRIPTPATH=$(dirname "$SCRIPT")
+
+cd "$SCRIPTPATH"
+
 PULL_ARG="--pull=newer"
-AIB="automotive-image-builder $*"
+# prefer a-i-b in subdir, fallback to a-i-b preinstalled in the container
+if [ -x "automotive-image-builder/automotive-image-builder" ]; then
+  AIB="automotive-image-builder/automotive-image-builder $*"
+else
+  AIB="automotive-image-builder $*"
+fi
 while [[ $# -gt 0 ]]; do
   case $1 in
     -h|--help)
@@ -48,11 +58,6 @@ if [ "$EUID" -ne 0 ]; then
   echo "Please run as root"
   exit 1
 fi
-
-SCRIPT=$(realpath "$0")
-SCRIPTPATH=$(dirname "$SCRIPT")
-
-cd "$SCRIPTPATH"
 
 SHARE_PODMAN_MACHINE_ROOT=
 BUILDDIR=_build

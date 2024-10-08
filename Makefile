@@ -13,8 +13,14 @@ apply-escaped-space = $(subst $(ESCAPEDSPACE_REPLACEMENT),$(SPACE),$1)
 HOST_ARCH:=$(shell arch)
 UIDGID := "$(shell id -u):$(shell id -g)"
 
-# Allow overriding basic tools
+# if automotive-image-builder subdir exists, use that a-i-b, otherwise fall back to PATH
+ifneq (,$(wildcard automotive-image-builder/automotive-image-builder))
 AIB=automotive-image-builder/automotive-image-builder
+else
+AIB=automotive-image-builder
+endif
+
+# Allow overriding basic tools
 OSBUILD=osbuild
 SUDO=sudo
 
