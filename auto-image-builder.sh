@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 usage() {
     echo "Usage:"
     echo "  auto-image-builder.sh [OPTION...] AUTOMOTIVE_IMAGE_BUILDER_ARGUMENTS"
@@ -13,8 +11,18 @@ usage() {
     echo
 }
 
+SCRIPT=$(realpath "$0")
+SCRIPTPATH=$(dirname "$SCRIPT")
+
+cd "$SCRIPTPATH"
+
 PULL_ARG="--pull=newer"
-EXEC="cd /host; automotive-image-builder $*"
+# prefer a-i-b in subdir, fallback to a-i-b preinstalled in the container
+if [ -x "automotive-image-builder/automotive-image-builder" ]; then
+  AIB="automotive-image-builder/automotive-image-builder $*"
+else
+  AIB="automotive-image-builder $*"
+fi
 while [[ $# -gt 0 ]]; do
   case $1 in
     -h|--help)
@@ -22,7 +30,7 @@ while [[ $# -gt 0 ]]; do
       break
       ;;
     -m|--make)
-      EXEC="cd /host; make $*"
+      AIB="make $*"
       shift 1
       ;;
     -n|--nopull)
@@ -35,21 +43,32 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+PODMAN=$(command -v podman || command -v docker)
+if [ -z "$PODMAN" ]; then
+  echo Podman or Docker are needed
+  exit 1
+fi
+
+if [ -n "$container" -o -f /.dockerenv ]; then
+  echo "This script is not to be run from within a container"
+  exit 1
+fi
+
 if [ "$EUID" -ne 0 ]; then
   echo "Please run as root"
-  exit 0
+  exit 1
 fi
-
-SCRIPT=$(realpath "$0")
-SCRIPTPATH=$(dirname "$SCRIPT")
-
-cd "$SCRIPTPATH"
 
 SHARE_PODMAN_MACHINE_ROOT=
-if [ "$(uname -o)" = "Darwin" ]; then
-    EXEC="rm -rf /root/aib-work; mkdir /root/aib-work; cp -f /usr/bin/osbuild /root/aib-work/osbuild; chcon system_u:object_r:install_exec_t:s0 /root/aib-work/osbuild; export PATH=/root/aib-work:\$PATH; export OSBUILD_BUILDDIR=/root/aib-work; $EXEC"
+BUILDDIR=_build
+# running on Mac OS X bare metal or inside podman machine
+if [ "$(uname -o)" = "Darwin" -o "$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null)" = "Apple Virtualization Generic Platform" ]; then
   SHARE_PODMAN_MACHINE_ROOT="-v /root:/root"
+  BUILDDIR=/root/aib-work
 fi
+# For SELinux to work correctly the osbuild binary needs extra privileges and files need to be on suitable filesystem
+# OSBUILD_BUILDDIR with podman machine is on local non-overlayfs filesystem /root, with native podman it needs to be on host's filesystem (shared volume /host)
+EXEC="cd /host; mkdir -p $BUILDDIR; cp -f /usr/bin/osbuild $BUILDDIR/osbuild; chcon system_u:object_r:install_exec_t:s0 $BUILDDIR/osbuild; export PATH=$BUILDDIR:\$PATH; export OSBUILD_BUILDDIR=$BUILDDIR; $AIB"
 
-podman run -v /dev:/dev -v "$PWD":/host $SHARE_PODMAN_MACHINE_ROOT --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "$EXEC"
+$PODMAN run -v /dev:/dev -v "$PWD":/host $SHARE_PODMAN_MACHINE_ROOT --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "$EXEC"
 

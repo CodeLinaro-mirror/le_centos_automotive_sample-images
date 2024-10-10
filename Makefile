@@ -13,8 +13,14 @@ apply-escaped-space = $(subst $(ESCAPEDSPACE_REPLACEMENT),$(SPACE),$1)
 HOST_ARCH:=$(shell arch)
 UIDGID := "$(shell id -u):$(shell id -g)"
 
-# Allow overriding basic tools
+# if automotive-image-builder subdir exists, use that a-i-b, otherwise fall back to PATH
+ifneq (,$(wildcard automotive-image-builder/automotive-image-builder))
 AIB=automotive-image-builder/automotive-image-builder
+else
+AIB=automotive-image-builder
+endif
+
+# Allow overriding basic tools
 OSBUILD=osbuild
 SUDO=sudo
 
@@ -30,8 +36,9 @@ IMAGEDIR=
 
 # Basic output directories
 BUILDDIR=_build
-STOREDIR=$(BUILDDIR)/osbuild_store
 OUTPUTDIR=$(BUILDDIR)/image_output
+OSBUILD_BUILDDIR?=$(BUILDDIR)
+STOREDIR=$(OSBUILD_BUILDDIR)/osbuild_store
 
 # Allow specifying VM=1 to build in a vm
 VM=0
@@ -64,7 +71,7 @@ MPP_ARGS_ESCAPED:=$(shell for def in $(MPP_ARGS) ; do echo -n "--mpp-arg=$${def@
 CACHESIZE = 1GB
 
 AIB_GEN_ARGS = $(DEFINES_ARGS) ${MPP_ARGS_ESCAPED}
-AIB_BUILD_ARGS = --build-dir=$(BUILDDIR) ${SUDOARG} --cache-max-size=$(CACHESIZE) $(AIB_GEN_ARGS)
+AIB_BUILD_ARGS = --build-dir=$(OSBUILD_BUILDDIR) ${SUDOARG} --cache-max-size=$(CACHESIZE) $(AIB_GEN_ARGS)
 
 # Allow specifying extra ostree repo for output when building an image
 ifdef OSTREE_REPO
@@ -201,7 +208,7 @@ help:
 
 .PHONY: clean_downloads
 clean_downloads:
-	sudo rm -rf _build/osbuild_store/sources/org.osbuild.files/*
+	sudo rm -rf $(STOREDIR)/sources/org.osbuild.files/*
 
 .PHONY: clean_caches
 clean_caches:
