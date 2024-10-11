@@ -20,10 +20,6 @@ else
 AIB=automotive-image-builder
 endif
 
-# Allow overriding basic tools
-OSBUILD=osbuild
-SUDO=sudo
-
 # Compute lists of available things
 ARCHES := x86_64 aarch64
 TARGETS := $(shell ${AIB} list-targets --quiet)
@@ -40,24 +36,6 @@ OUTPUTDIR=$(BUILDDIR)/image_output
 OSBUILD_BUILDDIR?=$(BUILDDIR)
 STOREDIR=$(OSBUILD_BUILDDIR)/osbuild_store
 
-# Allow specifying VM=1 to build in a vm
-VM=0
-ifeq ($(VM), 1)
-_SUDO=
-_OSBUILD=osbuildvm/osbuildvm
-SUDOARG=--nosudo
-else
-# Only use sudo when not run as root
-ifeq (${UIDGID}, "0:0")
-_SUDO=
-_OSBUILD="${OSBUILD}"
-else
-_SUDO=${SUDO}
-_OSBUILD=${SUDO} ${OSBUILD}
-endif
-SUDOARG=
-endif
-
 # Allow specifying extra defines as makefile arguments
 DEFINES=
 DEFINE_FILE=
@@ -71,7 +49,7 @@ MPP_ARGS_ESCAPED:=$(shell for def in $(MPP_ARGS) ; do echo -n "--mpp-arg=$${def@
 CACHESIZE = 1GB
 
 AIB_GEN_ARGS = $(DEFINES_ARGS) ${MPP_ARGS_ESCAPED}
-AIB_BUILD_ARGS = --build-dir=$(OSBUILD_BUILDDIR) ${SUDOARG} --cache-max-size=$(CACHESIZE) $(AIB_GEN_ARGS)
+AIB_BUILD_ARGS = --build-dir=$(OSBUILD_BUILDDIR) --cache-max-size=$(CACHESIZE) $(AIB_GEN_ARGS)
 
 # Allow specifying extra ostree repo for output when building an image
 ifdef OSTREE_REPO
@@ -189,7 +167,6 @@ help:
 	@echo  \ \ clean_caches: Removes intermediate image build artifacts \(that improve rebuild speed\)
 	@echo  \ \ clean_downloads: Removes files downloaded during image builds
 	@echo  \ \ clean: Run clean_caches and clean_downloads
-	@echo  \ \ osbuildvm-images: Build a image that can be used to build images inside a VM
 	@echo
 	@echo There are also some common conversion rules:
 	@echo  \ \ foo.aboot.simg will build aboot.img / rootfs.img and convert rootfs.img using img2simg
@@ -200,10 +177,6 @@ help:
 	@echo "When building a custom variant of an image (say with an extra package) you can use a"
 	@echo custom @suffix to change the name of the produced file. For example:
 	@echo "  make cs9-qemu-minimal-ostree@gdb.$(HOST_ARCH).qcow2 DEFINES='extra_rpms=[\"gdb\"]'"
-	@echo
-	@echo If you pass VM=1, then the images used from \"make osbuildvm-images\" will be used to do the
-	@echo actual building. This means that you don\'t need sudo rights to run osbuild, and it means
-	@echo architectures other than the current ones can be built.
 	@echo
 
 .PHONY: clean_downloads
@@ -220,15 +193,6 @@ clean_caches:
 
 .PHONY: clean
 clean: clean_downloads clean_caches
-
-.PHONY: osbuildvm-images
-osbuildvm-images: $(BUILDDIR)
-	osbuild-mpp osbuildvm/osbuildvm.mpp.yml _build/osbuildvm.$(HOST_ARCH).json
-	$(_OSBUILD) --store $(STOREDIR) --output-directory $(OUTPUTDIR) --export osbuildvm _build/osbuildvm.$(HOST_ARCH).json
-	cp $(OUTPUTDIR)/osbuildvm/disk.qcow2 _build/osbuildvm-$(HOST_ARCH).img
-	cp $(OUTPUTDIR)/osbuildvm/initramfs _build/osbuildvm-$(HOST_ARCH).initramfs
-	cp $(OUTPUTDIR)/osbuildvm/vmlinuz _build/osbuildvm-$(HOST_ARCH).vmlinuz
-	$(_SUDO) rm -rf $(OUTPUTDIR)
 
 # Template rule for producing core rpm lists
 # $1 == distro name
