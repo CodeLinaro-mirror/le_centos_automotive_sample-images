@@ -55,28 +55,44 @@ pipelines:
         type: containers-storage
         storage-path:
           mpp-eval: containers_extra_store
-  - type: org.osbuild.copy
-    inputs:
-      inlinefile1:
-        type: org.osbuild.files
-        origin: org.osbuild.source
-        mpp-embed:
-          id: radio.container
-          path: ../files/radio.container
-      inlinefile2:
-        type: org.osbuild.files
-        origin: org.osbuild.source
-        mpp-embed:
-          id: engine.container
-          path: ../files/engine.container
+  - type: org.osbuild.containers.unit.create
     options:
-      paths:
-      - from:
-          mpp-format-string: input://inlinefile1/{embedded['radio.container']}
-        to: tree:///etc/containers/systemd/radio.container
-      - from:
-          mpp-format-string: input://inlinefile2/{embedded['engine.container']}
-        to: tree:///etc/containers/systemd/engine.container
+      filename: radio.container
+      config:
+        Unit:
+          Description: Demo radio service container
+          Requires:
+            - routingmanagerd.socket
+          Wants:
+            - engine.service
+        Container:
+          Image: localhost/auto-apps
+          Exec: /usr/bin/radio-service
+          Volume:
+            - /run/vsomeip:/run/vsomeip
+        Service:
+          Restart: always
+        Install:
+          WantedBy:
+            - multi-user.target
+  - type: org.osbuild.containers.unit.create
+    options:
+      filename: engine.container
+      config:
+        Unit:
+          Description: Demo engine service container
+          Requires:
+            - routingmanagerd.socket
+        Container:
+          Image: localhost/auto-apps
+          Exec: /usr/bin/engine-service
+          Volume:
+            - /run/vsomeip:/run/vsomeip
+        Service:
+          Restart: always
+        Install:
+          WantedBy:
+            - multi-user.target
   - type: org.osbuild.groups
     options:
       groups:

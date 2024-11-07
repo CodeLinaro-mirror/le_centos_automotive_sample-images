@@ -4,6 +4,9 @@ mpp-vars:
   use_qm_containers_extra_store: true
   use_qm: true
   use_bluechi: true
+  qm_extra_repos:
+   - id: copr-sample-apps
+     baseurl: https://download.copr.fedorainfracloud.org/results/alexl/cs9-sample-images/centos-stream-9-$arch/
   qm_extra_rpms:
     - vsomeip3-routingmanager
     - auto-apps
@@ -40,28 +43,44 @@ pipelines:
         storage-path:
           mpp-eval: containers_extra_store
 
-  - type: org.osbuild.copy
-    inputs:
-      inlinefile:
-        type: org.osbuild.files
-        origin: org.osbuild.source
-        mpp-embed:
-          id: radio.container
-          path: ../files/radio.container
-      inlinefile2:
-        type: org.osbuild.files
-        origin: org.osbuild.source
-        mpp-embed:
-          id: engine.container
-          path: ../files/engine.container
+  - type: org.osbuild.containers.unit.create
     options:
-      paths:
-      - from:
-          mpp-format-string: input://inlinefile/{embedded['radio.container']}
-        to: tree:///etc/containers/systemd/radio.container
-      - from:
-          mpp-format-string: input://inlinefile2/{embedded['engine.container']}
-        to: tree:///etc/containers/systemd/engine.container
+      filename: radio.container
+      config:
+        Unit:
+          Description: Demo radio service container
+          Requires:
+            - routingmanagerd.socket
+          Wants:
+            - engine.service
+        Container:
+          Image: localhost/auto-apps
+          Exec: /usr/bin/radio-service
+          Volume:
+            - /run/vsomeip:/run/vsomeip
+        Service:
+          Restart: always
+        Install:
+          WantedBy:
+            - multi-user.target
+  - type: org.osbuild.containers.unit.create
+    options:
+      filename: engine.container
+      config:
+        Unit:
+          Description: Demo engine service container
+          Requires:
+            - routingmanagerd.socket
+        Container:
+          Image: localhost/auto-apps
+          Exec: /usr/bin/engine-service
+          Volume:
+            - /run/vsomeip:/run/vsomeip
+        Service:
+          Restart: always
+        Install:
+          WantedBy:
+            - multi-user.target
 
 - name: rootfs
   build: name:build
