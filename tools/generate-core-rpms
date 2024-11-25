@@ -27,6 +27,6 @@ extract_rpmlist() {
 JSONS=""
 for MODE in $MODES; do
     for TARGET in $TARGETS; do
-        ${AIB} list-rpms --define use_qm=true --distro $DISTRO --target $TARGET --mode $MODE --arch $ARCH - | extract_rpmlist
+        ${AIB} list-rpms --distro $DISTRO --target $TARGET --mode $MODE --arch $ARCH images/qm-minimal.mpp.yml | extract_rpmlist
     done
 done | sort | uniq
