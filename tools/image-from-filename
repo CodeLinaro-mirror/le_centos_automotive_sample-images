@@ -34,12 +34,16 @@ except:
     print(f"Invalid image name format '{path}'", file=sys.stderr)
     sys.exit(1)
 
-filename=p["image"] + ".mpp.yml"
-
 imagedir="images"
 extra_imagedir=sys.argv[1]
 
-if os.path.exists(os.path.join(extra_imagedir, filename)):
-    imagedir=extra_imagedir
+for extension in [".mpp.yml", ".aib.yml"]:
+    filename=p["image"] + extension
 
-print(os.path.join(imagedir, filename))
+    for dir in [extra_imagedir, imagedir]:
+        if os.path.exists(os.path.join(dir, filename)):
+            print(os.path.join(dir, filename))
+            sys.exit(0)
+
+print(f"Unknown image '{path}'", file=sys.stderr)
+sys.exit(1)
