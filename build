@@ -38,8 +38,13 @@ Examples:"
 EOF
 }
 
+EXTRA_ARGS=()
 while [[ $# -gt 0 ]]; do
   case $1 in
+  --define | --define-file)
+    EXTRA_ARGS+=("$1" "$2")
+    shift 2
+    ;;
   -h | --help)
     usage
     exit 0
@@ -47,6 +52,10 @@ while [[ $# -gt 0 ]]; do
   --imagedir)
     IMAGEDIR="$2"
     shift 2
+    ;;
+  --ostree-repo=*)
+    EXTRA_ARGS+=("$1")
+    shift
     ;;
   -*)
     echo "Unknown option $1"
@@ -73,5 +82,5 @@ read -r -a BUILDFLAGS < <(tools/buildflags-from-filename "$OUTPUT")
 IMAGE=$(tools/image-from-filename "$IMAGEDIR" "$OUTPUT")
 
 mkdir -p _build/osbuild_store _build/image_output
-echo Running: automotive-image-builder --verbose build --build-dir=_build --cache-max-size=1GB "${FLAGS[@]}" "${BUILDFLAGS[@]}" "$@" "$IMAGE" "$OUTPUT"
-"$AIB" --verbose build --build-dir=_build --cache-max-size=1GB "${FLAGS[@]}" "${BUILDFLAGS[@]}" "$@" "$IMAGE" "$OUTPUT"
+echo Running: automotive-image-builder --verbose build --build-dir=_build --cache-max-size=1GB "${EXTRA_ARGS[@]}" "${FLAGS[@]}" "${BUILDFLAGS[@]}" "$@" "$IMAGE" "$OUTPUT"
+"$AIB" --verbose build --build-dir=_build --cache-max-size=1GB "${EXTRA_ARGS[@]}" "${FLAGS[@]}" "${BUILDFLAGS[@]}" "$@" "$IMAGE" "$OUTPUT"
