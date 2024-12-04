@@ -1,3 +1,5 @@
+# An example image for testing the performance of containers
+
 version: '2'
 mpp-vars:
   name: containerperf
