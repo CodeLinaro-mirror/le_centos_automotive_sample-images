@@ -66,9 +66,11 @@ if [ "$(uname -o)" = "Darwin" -o "$(cat /sys/devices/virtual/dmi/id/product_name
   SHARE_PODMAN_MACHINE_ROOT="-v /root:/root"
   BUILDDIR=/root/aib-work
 fi
+AIB_LOCAL_CONTAINER_STORAGE=${AIB_LOCAL_CONTAINER_STORAGE:=$(su $SUDO_USER -c "$PODMAN system info -f json" | jq -r .store.graphRoot)}
+
 # For SELinux to work correctly the osbuild binary needs extra privileges and files need to be on suitable filesystem
 # OSBUILD_BUILDDIR with podman machine is on local non-overlayfs filesystem /root, with native podman it needs to be on host's filesystem (shared volume /host)
 EXEC="cd /host; mkdir -p $BUILDDIR; cp -f /usr/bin/osbuild $BUILDDIR/osbuild; chcon system_u:object_r:install_exec_t:s0 $BUILDDIR/osbuild; export PATH=$BUILDDIR:\$PATH; export OSBUILD_BUILDDIR=$BUILDDIR; $AIB"
 
-$PODMAN run -v /dev:/dev -v "$PWD":/host $SHARE_PODMAN_MACHINE_ROOT --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t --read-only=false quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "$EXEC"
+$PODMAN run -v /dev:/dev -v "$PWD":/host -v $AIB_LOCAL_CONTAINER_STORAGE:/var/lib/containers/storage $SHARE_PODMAN_MACHINE_ROOT --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t --read-only=false quay.io/centos-sig-automotive/automotive-osbuild /bin/bash -c "$EXEC"
 
