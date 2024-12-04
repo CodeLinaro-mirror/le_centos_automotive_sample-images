@@ -1,10 +1,15 @@
+# An example image that contains the minimal configuration
+
 version: '2'
 mpp-vars:
   name: minimal
 pipelines:
+# The rootfs pipeline creates the content of the image
 - name: rootfs
   build: name:build
   stages:
+
+  # We start by installing rpms
   - type: org.osbuild.rpm
     options:
       gpgkeys:
@@ -25,14 +30,18 @@ pipelines:
             mpp-join:
             - mpp-eval: image_repos
             - mpp-eval: extra_repos
+            # Here extra repositories can be added, but none for now
             - []
           packages:
             mpp-join:
             - mpp-eval: image_rpms
             - mpp-eval: extra_rpms
+            # Here extra rpms can be added, but none for now
             - []
           excludes:
           - dracut-config-rescue
+
+  # Create a guest user that can be used to demo the image
   - type: org.osbuild.groups
     options:
       groups:

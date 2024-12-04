@@ -1,9 +1,11 @@
+# An example image that runs containerized apps in the main partition
+# The apps in the container are from the "sample-apps" directory
+
 version: '2'
 mpp-vars:
   name: container
+  # Set this to true, because we install containers in the main partition
   use_containers_extra_store: true
-  qm_extra_rpms:
-    - vsomeip3-routingmanager
 
 pipelines:
 - name: rootfs
@@ -55,6 +57,8 @@ pipelines:
         type: containers-storage
         storage-path:
           mpp-eval: containers_extra_store
+
+  # Install the auto-apps container
   - type: org.osbuild.containers.unit.create
     options:
       filename: radio.container
@@ -75,6 +79,8 @@ pipelines:
         Install:
           WantedBy:
             - multi-user.target
+
+  # Create unit files to start two services based on the auto-apps container
   - type: org.osbuild.containers.unit.create
     options:
       filename: engine.container
@@ -93,6 +99,8 @@ pipelines:
         Install:
           WantedBy:
             - multi-user.target
+
+  # Create a guest user that can be used to demo the image
   - type: org.osbuild.groups
     options:
       groups:
