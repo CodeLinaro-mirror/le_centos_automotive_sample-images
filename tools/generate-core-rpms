@@ -15,7 +15,7 @@ ARCH=$2
 # Targets used to compute the core RPM set:
 TARGETS="qemu"
 if [ $ARCH == aarch64 ] ; then
-    TARGETS="$TARGETS ridesx4"
+    TARGETS="$TARGETS rcar_s4"
 fi
 
 MODES="image package"
