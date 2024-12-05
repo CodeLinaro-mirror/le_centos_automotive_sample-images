@@ -1,3 +1,6 @@
+# Example used in the unattended updates tutorial:
+# https://sigs.centos.org/automotive/building/unattended_updates/
+
 version: '2'
 mpp-vars:
   name: upgrade-demo

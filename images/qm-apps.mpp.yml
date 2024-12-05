@@ -1,20 +1,28 @@
+# An example image that runs custom applications as services in the QM partition
+# The apps are from the "sample-apps" directory
+
 version: '2'
 mpp-vars:
-  name: container
-  use_qm_containers_extra_store: true
+  name: qm-apps
+  # Enable the QM partition
   use_qm: true
+  # Enable bluechi to allow managing the QM container from the main partition
   use_bluechi: true
+  # This contains the sample apps "auto-apps"
   qm_extra_repos:
    - id: copr-sample-apps
      baseurl: https://download.copr.fedorainfracloud.org/results/alexl/cs9-sample-images/centos-stream-9-$arch/
+  # Install auto-apps in the QM partition
   qm_extra_rpms:
     - vsomeip3-routingmanager
     - auto-apps
 
 pipelines:
+# qm_rootfs creates the QM partition contents (/usr/lib/qm/rootfs in the image)
 - name: qm_rootfs
   build: name:build
   stages:
+  # Start with the base qm content
   - type: org.osbuild.copy
     inputs:
       tree:
@@ -27,60 +35,47 @@ pipelines:
         - from: input://tree/
           to: tree:///
 
-  - type: org.osbuild.skopeo
-    inputs:
-      images:
-        type: org.osbuild.containers
-        origin: org.osbuild.source
-        mpp-resolve-images:
-          images:
-            - source: registry.gitlab.com/centos/automotive/sample-images/demo/auto-apps
-              tag: latest
-              name: localhost/auto-apps
+  # Create unit files to start two services based on the auto-apps container
+  # Often these are in the rpms, but they are not in this case.
+  - type: org.osbuild.systemd.unit.create
     options:
-      destination:
-        type: containers-storage
-        storage-path:
-          mpp-eval: containers_extra_store
-
-  - type: org.osbuild.containers.unit.create
-    options:
-      filename: radio.container
-      config:
-        Unit:
-          Description: Demo radio service container
-          Requires:
-            - routingmanagerd.socket
-          Wants:
-            - engine.service
-        Container:
-          Image: localhost/auto-apps
-          Exec: /usr/bin/radio-service
-          Volume:
-            - /run/vsomeip:/run/vsomeip
-        Service:
-          Restart: always
-        Install:
-          WantedBy:
-            - multi-user.target
-  - type: org.osbuild.containers.unit.create
-    options:
-      filename: engine.container
+      filename: engine.service
+      unit-type: system
+      unit-path: usr
       config:
         Unit:
           Description: Demo engine service container
           Requires:
             - routingmanagerd.socket
-        Container:
-          Image: localhost/auto-apps
-          Exec: /usr/bin/engine-service
-          Volume:
-            - /run/vsomeip:/run/vsomeip
         Service:
-          Restart: always
+          ExecStart:
+            - /usr/bin/engine-service
         Install:
           WantedBy:
             - multi-user.target
+  - type: org.osbuild.systemd.unit.create
+    options:
+      filename: radio.service
+      unit-type: system
+      unit-path: usr
+      config:
+        Unit:
+          Description: Demo radio service container
+          Requires:
+            - routingmanagerd.socket
+        Service:
+          ExecStart:
+            - /usr/bin/radio-service
+        Install:
+          WantedBy:
+            - multi-user.target
+
+  # Enable the services at qm partition start
+  - type: org.osbuild.systemd
+    options:
+      enabled_services:
+      - radio.service
+      - engine.service
 
 - name: rootfs
   build: name:build
@@ -103,19 +98,15 @@ pipelines:
             mpp-join:
             - mpp-eval: image_repos
             - mpp-eval: extra_repos
-            - - id: copr-sample-apps
-                baseurl: https://download.copr.fedorainfracloud.org/results/alexl/cs9-sample-images/centos-stream-9-$arch/
           packages:
             mpp-join:
             - mpp-eval: image_rpms
             - mpp-eval: extra_rpms
-            - - podman
-              - containernetworking-plugins
-              - curl
-              - vsomeip3-routingmanager
-              - auto-apps
+            - []
           excludes:
           - dracut-config-rescue
+
+  # Create a guest user that can be used to demo the image
   - type: org.osbuild.groups
     options:
       groups:

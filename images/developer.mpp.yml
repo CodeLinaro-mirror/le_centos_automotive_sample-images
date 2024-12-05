@@ -1,3 +1,5 @@
+# An example image preconfigured with development tools
+
 version: '2'
 mpp-vars:
   name: developer
