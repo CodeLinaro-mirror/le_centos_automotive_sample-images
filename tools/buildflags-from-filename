@@ -3,14 +3,6 @@
 import sys
 import os
 
-path = sys.argv[1]
-try:
-    bn = os.path.basename(path)
-    bn, ext  = bn.rsplit(".", 1)
-except:
-    print(f"Invalid image name format '{path}'", file=sys.stderr)
-    sys.exit(1)
-
 mapping = {
     "qcow2": "qcow2",
     "img": "image",
@@ -21,10 +13,24 @@ mapping = {
     "ext4": "ext4",
     "tar": "tar",
     "aboot": "aboot",
+    "aboot.simg": "aboot.simg",
     "rpmlist": "rpmlist"
 }
 
+path = sys.argv[1]
+bn = os.path.basename(path)
+
+export = ""
+for ext in mapping.keys():
+    if bn.endswith('.' + ext):
+        export = mapping[ext]
+        break
+
+if not export:
+    print(f"Unsupported format for '{path}'", file=sys.stderr)
+    sys.exit(1)
+
 for e in ext.split("+"):
-    print("--export " +  mapping[e], end=" ")
+    print("--export " + mapping[e], end=" ")
 
 print("--osbuild-manifest=_build/" + bn + ".json")
