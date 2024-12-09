@@ -1,77 +1,86 @@
 #!/usr/bin/bash
 
-AIB=${AIB:=automotive-image-builder/automotive-image-builder}
-
-HOST_ARCH=$(arch)
+AIB="${AIB:=automotive-image-builder/automotive-image-builder}"
 OUTPUT=
 
 function usage {
-         echo "Usage: ./build [--imagedir IMAGEDIR] IMAGENAME [automotive-image builder options...] "
-         echo
-         echo "Where IMAGENAME is of the form DISTRO-TARGET-IMAGENAME-IMAGETYPE.ARCH.EXPORT"
-         echo
-         echo " DISTRO options: $($AIB list-dist --quiet | tr '\n' ' ')"
-         echo " TARGET options: $($AIB list-targets --quiet | tr '\n' ' ')"
-         echo " IMAGENAME is the filename in images/ or in IMAGEDIR"
-         echo " IMAGETYPE options: ostree regular"
-         echo " EXPORT options:"
-         echo \ \  .repo: Generate a repo with an ostree commit \(only works for ostree targets\)
-         echo \ \  .rootfs: Generate a directory with the rootfs content
-         echo \ \  .tar: Generate a tar file with the rootfs content
-         echo \ \  .ext4: Generate an ext4 filesystem with the rootfs content  \(size from \"image_size\"\)
-         echo \ \  .oci.tar: Generate an oci container image with the rootfs content
-         echo \ \  .oci-archive: Generate an oci container image with the ostree commit
-         echo \ \  .oci-archive+qcow2: Generate an oci container image with the ostree commit plus a qcow image deploying the commit
-         echo \ \  .oci-archive+img: Generate an oci container image with the ostree commit plus a image deploying the commit
-         echo \ \  .aboot: Generate an ext4 root filesystem and an android boot image \(for aboot targets\)
-         echo \ \  .rpmlist: Generate an json file listing the rpms used in the image
-         echo
-         echo "See ${AIB} build -h for more information on possible automotive-image-builder options"
-         echo
-         echo "When building a custom variant of an image (say with an extra package) you can use a"
-         echo "custom @suffix to change the name of the produced file."
-         echo
-         echo "Examples:"
-         echo "  ./build cs9-qemu-minimal-regular.$(arch).qcow2"
-         echo "  ./build --ostree-repo=myrepo cs9-qemu-minimal-ostree.$(arch).qcow2"
-         echo "  ./build --define 'extra_rpms=[\"less\"]' cs9-qemu-minimal-regular@withless.$(arch).qcow2"
-         echo "  ./build --imagedir /path/to/custom-images cs9-qemu-qa-regular.x86_64.qcow2"
-         exit 1
+  cat - <<EOF
+Usage: ./build [--imagedir IMAGEDIR] IMAGENAME [automotive-image builder options...]
+
+Where IMAGENAME is of the form DISTRO-TARGET-IMAGENAME-IMAGETYPE.ARCH.EXPORT
+
+ DISTRO options: $($AIB list-dist --quiet | tr '\n' ' ')
+ TARGET options: $($AIB list-targets --quiet | tr '\n' ' ')
+ IMAGENAME is the filename in images/ or in IMAGEDIR
+ IMAGETYPE options: ostree regular
+ EXPORT options:
+   .repo: Generate a repo with an ostree commit (only works for ostree targets)
+   .rootfs: Generate a directory with the rootfs content
+   .tar: Generate a tar file with the rootfs content
+   .ext4: Generate an ext4 filesystem with the rootfs content (size from "image_size")
+   .oci.tar: Generate an oci container image with the rootfs content
+   .oci-archive: Generate an oci container image with the ostree commit
+   .oci-archive+qcow2: Generate an oci container image with the ostree commit plus a qcow image deploying the commit
+   .oci-archive+img: Generate an oci container image with the ostree commit plus a image deploying the commit
+   .aboot: Generate an ext4 root filesystem and an android boot image (for aboot targets)
+   .rpmlist: Generate an json file listing the rpms used in the image
+
+See ${AIB} build -h for more information on possible automotive-image-builder options
+
+When building a custom variant of an image (say with an extra package) you can use a
+custom @suffix to change the name of the produced file.
+
+Examples:"
+  ./build cs9-qemu-minimal-regular.$(arch).qcow2
+  ./build --ostree-repo=myrepo cs9-qemu-minimal-ostree.$(arch).qcow2
+  ./build --define 'extra_rpms=["less"]' cs9-qemu-minimal-regular@withless.$(arch).qcow2
+  ./build --imagedir /path/to/custom-images cs9-qemu-qa-regular.x86_64.qcow2
+EOF
 }
 
+EXTRA_ARGS=()
 while [[ $# -gt 0 ]]; do
   case $1 in
-    -h|--help)
-      usage
-      exit
-      ;;
-    --imagedir)
-      IMAGEDIR="$2"
-      shift 2
-      ;;
-    -*|--*)
-      echo "Unknown option $1"
-      exit 1
-      ;;
-    *)
-      OUTPUT=("$1")
-      shift
-      break
-      ;;
+  --define | --define-file)
+    EXTRA_ARGS+=("$1" "$2")
+    shift 2
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  --imagedir)
+    IMAGEDIR="$2"
+    shift 2
+    ;;
+  --ostree-repo=*)
+    EXTRA_ARGS+=("$1")
+    shift
+    ;;
+  -*)
+    echo "Unknown option $1"
+    exit 1
+    ;;
+  *)
+    OUTPUT="$1"
+    shift
+    break
+    ;;
   esac
 done
 
-if [ "$OUTPUT" == "" ]; then
-   echo "Error: No image name given"
-   echo
-   usage
-   exit 1
+if [[ -z "$OUTPUT" ]]; then
+  echo "Error: No image name given"
+  echo
+  usage
+  exit 1
 fi
 
 set -e
-FLAGS="$(tools/flags-from-filename $OUTPUT) $(tools/buildflags-from-filename $OUTPUT)"
+read -r -a FLAGS < <(tools/flags-from-filename "$OUTPUT")
+read -r -a BUILDFLAGS < <(tools/buildflags-from-filename "$OUTPUT")
 IMAGE=$(tools/image-from-filename "$IMAGEDIR" "$OUTPUT")
 
 mkdir -p _build/osbuild_store _build/image_output
-echo Running: automotive-image-builder  --verbose  build  --build-dir=_build --cache-max-size=1GB $FLAGS "$@" "$IMAGE" "$OUTPUT"
-${AIB} --verbose  build  --build-dir=_build --cache-max-size=1GB $FLAGS "$@" "$IMAGE" "$OUTPUT"
+echo Running: automotive-image-builder --verbose build --build-dir=_build --cache-max-size=1GB "${EXTRA_ARGS[@]}" "${FLAGS[@]}" "${BUILDFLAGS[@]}" "$@" "$IMAGE" "$OUTPUT"
+"$AIB" --verbose build --build-dir=_build --cache-max-size=1GB "${EXTRA_ARGS[@]}" "${FLAGS[@]}" "${BUILDFLAGS[@]}" "$@" "$IMAGE" "$OUTPUT"
