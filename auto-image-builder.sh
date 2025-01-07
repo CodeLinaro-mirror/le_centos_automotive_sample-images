@@ -7,7 +7,6 @@ usage() {
     echo "Options:"
     echo "  -h,--help                - Display usage"
     echo "  -n,--nopull              - Don't attempt to pull new image"
-    echo "  -m,--make                - use the make wrapper instead of automotive-image-builder"
     echo
 }
 
@@ -23,10 +22,6 @@ while [[ $# -gt 0 ]]; do
     -h|--help)
       usage
       break
-      ;;
-    -m|--make)
-      AIB="make $*"
-      shift 1
       ;;
     -n|--nopull)
       PULL_ARG=
