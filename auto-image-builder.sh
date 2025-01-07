@@ -11,11 +11,6 @@ usage() {
     echo
 }
 
-SCRIPT=$(realpath "$0")
-SCRIPTPATH=$(dirname "$SCRIPT")
-
-cd "$SCRIPTPATH"
-
 PULL_ARG="--pull=newer"
 # prefer a-i-b in subdir, fallback to a-i-b preinstalled in the container
 if [ -x "automotive-image-builder/automotive-image-builder" ]; then
