@@ -5,12 +5,14 @@ usage() {
     echo "  auto-image-builder.sh [OPTION...] AUTOMOTIVE_IMAGE_BUILDER_ARGUMENTS"
     echo
     echo "Options:"
-    echo "  -h,--help                - Display usage"
-    echo "  -n,--nopull              - Don't attempt to pull new image"
-    echo "  -a,--aib DIR             - Use the automotive-image-builder from DIR instead of the one preinstalled in the container"
+    echo "  -h,--help                 - Display usage"
+    echo "  -n,--nopull               - Don't attempt to pull new image"
+    echo "  -a,--aib DIR              - Use the automotive-image-builder from DIR instead of the one preinstalled in the container"
+    echo "  -c,--container IMAGE_NAME - Container image name, defaults to $IMAGE_NAME "
     echo
 }
 
+IMAGE_NAME="quay.io/centos-sig-automotive/automotive-image-builder:latest"
 PULL_ARG="--pull=newer"
 # prefer a-i-b preinstalled in the container
 SHARE_AIB_DIR=
@@ -27,12 +29,16 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       SHARE_AIB_DIR="-v $(realpath $2):/aib"
-      shift 2
+      shift 2 || exit 1
       AIB="/aib/automotive-image-builder $*"
       ;;
     -n|--nopull)
       PULL_ARG=
       shift 1
+      ;;
+    -c|--container)
+      IMAGE_NAME=$2
+      shift 2 || exit 1
       ;;
     *)
       break;
@@ -69,5 +75,5 @@ AIB_LOCAL_CONTAINER_STORAGE=${AIB_LOCAL_CONTAINER_STORAGE:=$(su $SUDO_USER -c "$
 # OSBUILD_BUILDDIR with podman machine is on local non-overlayfs filesystem /root, with native podman it needs to be on host's filesystem (shared volume /host)
 EXEC="cd /host; mkdir -p $BUILDDIR; cp -f /usr/bin/osbuild $BUILDDIR/osbuild; chcon system_u:object_r:install_exec_t:s0 $BUILDDIR/osbuild; export PATH=$BUILDDIR:\$PATH; export OSBUILD_BUILDDIR=$BUILDDIR; $AIB"
 
-$PODMAN run -v /dev:/dev -v "$PWD":/host -v $AIB_LOCAL_CONTAINER_STORAGE:/var/lib/containers/storage $SHARE_PODMAN_MACHINE_ROOT $SHARE_AIB_DIR --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t --read-only=false $AIB_PODMAN_OPTIONS quay.io/centos-sig-automotive/automotive-image-builder:latest /bin/bash -c "$EXEC"
+$PODMAN run -v /dev:/dev -v "$PWD":/host -v $AIB_LOCAL_CONTAINER_STORAGE:/var/lib/containers/storage $SHARE_PODMAN_MACHINE_ROOT $SHARE_AIB_DIR --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t --read-only=false $AIB_PODMAN_OPTIONS $IMAGE_NAME /bin/bash -c "$EXEC"
 
