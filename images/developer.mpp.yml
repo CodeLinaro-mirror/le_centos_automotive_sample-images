@@ -46,7 +46,6 @@ pipelines:
               - git
               - wget
               - make
-              - cloud-init
               # Dependencies to build RPMs and images
               - rpm-build
               - hostname
