@@ -8,15 +8,16 @@ usage() {
     echo "  -h,--help                 - Display usage"
     echo "  -n,--nopull               - Don't attempt to pull new image"
     echo "  -a,--aib DIR              - Use the automotive-image-builder from DIR instead of the one preinstalled in the container"
-    echo "  -c,--container IMAGE_NAME - Container image name, defaults to $IMAGE_NAME "
+    echo "  -c,--container IMAGE_NAME - Container image name, defaults to $IMAGE_NAME_DEFAULT "
     echo
 }
 
-IMAGE_NAME="quay.io/centos-sig-automotive/automotive-image-builder:latest"
+IMAGE_NAME_DEFAULT="quay.io/centos-sig-automotive/automotive-image-builder:latest"
 PULL_ARG="--pull=newer"
 # prefer a-i-b preinstalled in the container
-SHARE_AIB_DIR=
 AIB="automotive-image-builder $*"
+IMAGE_NAME=
+SHARE_AIB_DIR=
 while [[ $# -gt 0 ]]; do
   case $1 in
     -h|--help)
@@ -37,8 +38,11 @@ while [[ $# -gt 0 ]]; do
       shift 1
       ;;
     -c|--container)
-      IMAGE_NAME=$2
-      shift 2 || exit 1
+      shift 1
+      if [ -z "$IMAGE_NAME" ]; then
+          IMAGE_NAME=$1
+          shift 1 || exit 1
+      fi
       ;;
     *)
       break;
@@ -56,6 +60,13 @@ if [ -n "$container" -o -f /.dockerenv ]; then
   echo "This script is not to be run from within a container"
   exit 1
 fi
+
+for i in "$@"; do
+    if [[ "$i" =~ ^--container ]]; then
+        echo "Do not use --container* arguments of a-i-b binary with this wrapper"
+        exit 1
+    fi
+done
 
 if [ "$EUID" -ne 0 ]; then
   echo "Please run as root"
@@ -75,5 +86,5 @@ AIB_LOCAL_CONTAINER_STORAGE=${AIB_LOCAL_CONTAINER_STORAGE:=$(sudo -u ${SUDO_USER
 # OSBUILD_BUILDDIR with podman machine is on local non-overlayfs filesystem /root, with native podman it needs to be on host's filesystem (shared volume /host)
 EXEC="cd /host; mkdir -p $BUILDDIR; cp -f /usr/bin/osbuild $BUILDDIR/osbuild; chcon system_u:object_r:install_exec_t:s0 $BUILDDIR/osbuild; export PATH=$BUILDDIR:\$PATH; export OSBUILD_BUILDDIR=$BUILDDIR; $AIB"
 
-$PODMAN run -v /dev:/dev -v "$PWD":/host -v $AIB_LOCAL_CONTAINER_STORAGE:/var/lib/containers/storage $SHARE_PODMAN_MACHINE_ROOT $SHARE_AIB_DIR --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t --read-only=false $AIB_PODMAN_OPTIONS $IMAGE_NAME /bin/bash -c "$EXEC"
+$PODMAN run -v /dev:/dev -v "$PWD":/host -v $AIB_LOCAL_CONTAINER_STORAGE:/var/lib/containers/storage $SHARE_PODMAN_MACHINE_ROOT $SHARE_AIB_DIR --rm --privileged $PULL_ARG --security-opt label=type:unconfined_t --read-only=false $AIB_PODMAN_OPTIONS ${IMAGE_NAME:-$IMAGE_NAME_DEFAULT} /bin/bash -c "$EXEC"
 
