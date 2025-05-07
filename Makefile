@@ -23,7 +23,6 @@ endif
 # Compute lists of available things
 ARCHES := x86_64 aarch64
 TARGETS := $(shell ${AIB} list-targets --quiet)
-DISTROS := $(shell ${AIB} list-dist --quiet)
 IMAGETYPES := regular ostree
 FORMATS := img qcow2 oci.tar repo oci-archive rootfs ext4 tar aboot oci-archive+qcow2 oci-archive+img rpmlist
 MANIFESTS := $(wildcard images/*.mpp.yml)
@@ -193,19 +192,6 @@ clean_caches:
 
 .PHONY: clean
 clean: clean_downloads clean_caches
-
-# Template rule for producing core rpm lists
-# $1 == distro name
-# $2 == Arch
-define core-rpms-rule
-.PHONY: $1-core-rpms-$2.txt
-$1-core-rpms-$2.txt:
-	tools/generate-core-rpms $1 $2 > $$@
-endef
-
-$(foreach d, $(DISTROS), \
- $(foreach a,$(ARCHES), \
-  $(eval $(call core-rpms-rule,$d,$a))))
 
 AUTOSIGREPO=https://mirror.stream.centos.org/SIGs/9-stream/automotive
 define u-boot-rule
